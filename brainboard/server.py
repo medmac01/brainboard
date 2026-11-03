@@ -23,7 +23,14 @@ API
   POST /api/projects                 {"op":"create","fields":{…}} | {"op":"delete","slug":…}
   GET  /api/version                  index version (changes when any project changes)
   GET  /api/p/<slug>/state|version   one project
-  POST /api/p/<slug>/op              one operation (see core.apply_op)
+  POST /api/p/<slug>/op              one operation (see core.apply_op; F ids: update, note, delete)
+  POST /api/p/<slug>/upload          raw file body (X-Filename header; ?title=&description=&tags=&related=) → a project file
+  POST /api/p/<slug>/link            {"url", "fields"} a web resource; its page or PDF is fetched and its text kept
+  POST /api/p/<slug>/doc             {"title", "text", "fields"} a new Markdown doc, or {"id": "F03", "text"} to replace one
+  POST /api/p/<slug>/refetch         {"id": "F03"} fetch a link again
+  GET  /api/p/<slug>/files/<F id>    the file (?download=1 as an attachment) · …/<F id>/text?pages=2-4&lines=1-80
+  GET  /api/p/<slug>/search?q=…&k=10&only=files,items[&format=md]   everything in the project ranked for a question
+  GET  /api/p/<slug>/context?level=brief|normal|full   the whole project as Markdown, for an agent
   GET  /api/library                  the paper library (papers, ideas, activity) + version
   GET  /api/library/version
   POST /api/library/op               one operation (see library.apply_op)
@@ -61,6 +68,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import files  # noqa: E402
 import library  # noqa: E402
 import chat  # noqa: E402
 
@@ -78,6 +86,10 @@ LIB_FILE_RE = re.compile(r"^/api/library/(pdf|text)/([PI]\d{2,5})$")
 CHAT_RE = re.compile(r"^/api/chats/(K\d{2,5})(/send)?$")
 LIB_CTX_RE = re.compile(r"^/api/library/context/(C\d{2,5})$")
 PROJECT_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(state|version|op)$")
+PFILES_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(upload|link|doc|refetch|search|context)$")
+PFILE_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/files/(F\d{2,5})(/text)?$")
+# served inline; anything else (HTML, SVG, scripts, Office files…) downloads, so an uploaded page can't run here
+INLINE = {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/markdown", "text/csv"}
 
 
 def transcribe(audio, ctype):
@@ -162,6 +174,8 @@ class Handler(BaseHTTPRequestHandler):
                                     "https_port": int(os.environ.get("BRAINBOARD_TLS_PORT", 0) or 0)})
         if path.startswith("/api/library"):
             return self._library_get(path)
+        if PFILE_RE.match(path) or PFILES_RE.match(path):
+            return self._files_get(path)
         if path == "/api/chats":
             if not chat.enabled():
                 return self._send(200, {"enabled": False, "chats": [], "models": []})
@@ -193,6 +207,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._library_post(path)
         if path == "/api/chats" or CHAT_RE.match(path):
             return self._chat_post(path)
+        if PFILES_RE.match(path):
+            return self._files_post(path)
         m = PROJECT_RE.match(path)
         if path != "/api/projects" and not (m and m.group(2) == "op"):
             return self._send(404, {"error": "not found"})
@@ -217,6 +233,73 @@ class Handler(BaseHTTPRequestHandler):
 
     def _query(self):
         return {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+
+    def _files_get(self, path):
+        q = self._query()
+        try:
+            m = PFILE_RE.match(path)
+            if m and m.group(3):
+                return self._send(200, files.text(m.group(1), m.group(2), q.get("pages", ""), q.get("lines", "")))
+            if m:
+                f, raw = files.read(m.group(1), m.group(2))
+                mime = f.get("mime") or "application/octet-stream"
+                inline = mime in INLINE and not q.get("download")
+                name = re.sub(r"[^\w\-. ]+", "", (f.get("name") or f["title"]).encode("ascii", "ignore").decode()).strip() or f["id"]
+                return self._send(200, raw, mime if inline else "application/octet-stream",
+                                  [("Content-Disposition", f'{"inline" if inline else "attachment"}; filename="{name}"; '
+                                    f"filename*=UTF-8''{urllib.parse.quote(f.get('name') or name)}")]
+                                  + ([] if inline else [("Content-Security-Policy", "sandbox")]))
+            slug, what = PFILES_RE.match(path).groups()
+            if what == "search":
+                args = (slug, q.get("q", ""), int(q.get("k", 10)), q.get("only", ""))
+                if q.get("format") == "md":
+                    return self._send(200, files.search_md(*args).encode(), "text/plain")
+                return self._send(200, files.search(*args))
+            if what == "context":
+                return self._send(200, files.context(slug, q.get("level", "normal")).encode(), "text/plain")
+        except KeyError as e:
+            return self._send(404, {"error": str(e).strip("'\"")})
+        except ValueError as e:
+            return self._send(400, {"error": str(e)})
+        self._send(404, {"error": "not found"})
+
+    def _files_post(self, path):
+        slug, what = PFILES_RE.match(path).groups()
+        try:
+            if what == "upload":
+                n = int(self.headers.get("Content-Length", 0))
+                if n > files.MAX_FILE:
+                    return self._send(413, {"error": "file too large (50 MB max)"})
+                raw = self.rfile.read(n)
+                q = self._query()
+                fields = {k: q[k] for k in ("title", "description", "tags", "related") if q.get(k)}
+                name = urllib.parse.unquote(self.headers.get("X-Filename", "")) or "upload"
+                st, fid, existed = files.add_file(slug, raw, name, str(q.get("who", "me"))[:32], fields)
+                return self._send(200, dict(self._state(st), id=fid, existed=existed))
+            body = self._body()
+            who = str(body.get("who", "me"))[:32]
+            fields = body.get("fields") or {}
+            if what == "link":
+                st, fid, warn, existed = files.add_link(slug, str(body.get("url", "")), who, fields)
+                return self._send(200, dict(self._state(st), id=fid, warning=warn, existed=existed))
+            if what == "doc" and body.get("id"):
+                st = files.write_doc(slug, str(body["id"]).upper(), str(body.get("text", "")), who)
+                return self._send(200, dict(self._state(st), id=str(body["id"]).upper()))
+            if what == "doc":
+                st, fid = files.add_doc(slug, str(body.get("title", "")), str(body.get("text", "")), who, fields)
+                return self._send(200, dict(self._state(st), id=fid))
+            if what == "refetch":
+                st, changed = files.refetch(slug, str(body.get("id", "")).upper(), who)
+                return self._send(200, dict(self._state(st), changed=changed))
+            return self._send(404, {"error": "not found"})
+        except OverflowError:
+            return self._send(413, {"error": "body too large"})
+        except KeyError as e:
+            return self._send(404, {"error": str(e).strip("'\"")})
+        except (ValueError, TypeError) as e:
+            return self._send(400, {"error": str(e)})
+        except RuntimeError as e:
+            return self._send(502, {"error": str(e)})
 
     def _library_get(self, path):
         q = self._query()

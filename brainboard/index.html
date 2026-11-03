@@ -280,6 +280,8 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink3
 .ffind .fpaper+.fpaper{border-top:1px solid var(--line)}
 .ffind .fpass{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:3px 12px 3px 46px;align-items:baseline;cursor:pointer;color:var(--ink2);font-size:12.5px;line-height:1.45}
 .ffind .fpass:hover{color:var(--ink)}
+pre.ftext{white-space:pre-wrap;word-break:break-word;max-height:440px;overflow:auto;margin:0;padding:10px 12px;border-radius:9px;background:var(--panel2);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink2)}
+.field.mono{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
 .ffind .fpass:last-child{padding-bottom:10px}
 .ffind mark{background:color-mix(in srgb,var(--p2) 35%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 @media (max-width:640px){.ffind .fpass{padding-left:12px}}
@@ -608,6 +610,7 @@ body.in-project .proj-only{display:flex}
       <button data-tab="items"><svg class="ic"><use href="#i-list"/></svg>Items <span class="n" id="nItems"></span></button>
       <button data-tab="board"><svg class="ic"><use href="#i-kanban"/></svg>Board</button>
       <button data-tab="experiments"><svg class="ic"><use href="#i-flask"/></svg>Experiments <span class="n" id="nExps"></span></button>
+      <button data-tab="files"><svg class="ic"><use href="#i-folder"/></svg>Files <span class="n" id="nFiles"></span></button>
       <button data-tab="papers"><svg class="ic"><use href="#i-book"/></svg>Papers <span class="n" id="nPapers"></span></button>
       <button data-tab="thoughts"><svg class="ic"><use href="#i-bulb"/></svg>Thoughts <span class="n" id="nThoughts"></span></button>
       <button data-tab="activity"><svg class="ic"><use href="#i-pulse"/></svg>Activity</button>
@@ -675,6 +678,7 @@ body.in-project .proj-only{display:flex}
       <p>brainboard holds your <b>projects</b>. Each project has its own items, decisions, thoughts and activity, stored as one JSON file on the server. This page, Claude, Codex and any other agent read and write the same files, so the board is the shared interface between you and them. Changes from anyone show up here within ~2 seconds.</p>
       <p><b>Statuses.</b> <span class="chip st"><svg class="ic"><use href="#i-todo"/></svg>To do</span> → <span class="chip st"><svg class="ic"><use href="#i-doing"/></svg>Doing</span> → <span class="chip st"><svg class="ic"><use href="#i-done"/></svg>Done</span>. Use <span class="chip st"><svg class="ic"><use href="#i-decide"/></svg>Needs decision</span> when something is waiting on <i>you</i> to choose, <span class="chip st"><svg class="ic"><use href="#i-blocked"/></svg>Blocked</span> when it's waiting on something else, and <span class="chip st"><svg class="ic"><use href="#i-skip"/></svg>Won't fix</span> to drop it (dropped items don't count against your %).</p>
       <p><b>Experiments.</b> Each project also has an Experiments tab for side runs (reruns, ablations, quick adjustments): the question, the setup, where it runs, the results and an outcome (<span class="chip out" style="color:var(--done)">Worked</span> <span class="chip out" style="color:var(--p2)">Inconclusive</span> <span class="chip out" style="color:var(--p1)">Didn't work</span>). Link an experiment to the items it informs, and it shows up on those items too. Experiments don't count toward the % ring.</p>
+      <p><b>Files.</b> Each project has a Files tab for everything that isn't a paper: drafts, specs, slides, data notes, code, links (the page's text is saved too) and docs you write right there (meeting notes, plans). Text is extracted so agents can read it (<code>bb file-text F03</code>) and search it together with the project's items, experiments, thoughts, papers and ideas: type a question in the Files tab and press Enter, or ask an agent (<code>bb search</code>). <i>Copy project context</i> puts the whole project, as Markdown, on your clipboard for any chat; agents get the same with <code>bb context</code>.</p>
       <p><b>Library.</b> The <svg class="ic sm"><use href="#i-book"/></svg> button opens the paper library, shared by all projects. Add papers by arXiv id, DOI or link, or drop PDFs on the page; details are looked up and the text is extracted so agents can read and search it (<code>bb paper-text</code>, <code>bb grep</code>). Each paper keeps your reading status, your own summary, a <i>card</i> written by an agent after reading it, and a notes thread. Tag a paper to projects and it shows in that project's Papers tab.</p>
       <p><b>Ideas.</b> The library's Ideas tab is a board of research ideas: each has a pitch, open questions and the papers it builds on, and moves from <i>raw</i> to <i>promising</i> to <i>pursuing</i> (or gets parked or dropped; drag cards between columns). Agents add ideas with <code>bb idea-add</code> when you ask them to brainstorm from your papers. When an idea is ready, turn it into an item or experiment in a project from its panel; the two stay linked.</p>
       <p><b>Topics.</b> The library's Topics tab maps your papers onto the field: a tree of research directions (e.g. <i>CTI-driven hunting › Learned query-graph matching</i>), each with its position in the literature and its open problems. A paper can sit in several topics; the first (★) is its main one. Pick a topic to see its papers, subtopics and ideas, and copy a deep-dive prompt: agents load the whole direction with <code>bb topic-context C05</code>.</p>
@@ -767,6 +771,23 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
       <div id="xgroups"></div>
     </section>
 
+    <section class="tab" id="tab-files">
+      <div class="card ladd">
+        <input class="inp" id="fLink" placeholder="Save a link: a web page or PDF (its text is kept so agents can search it)">
+        <button class="btn small primary" id="fLinkAdd"><svg class="ic sm"><use href="#i-plus"/></svg>Add link</button>
+        <button class="btn small" id="fUpload"><svg class="ic sm"><use href="#i-upload"/></svg>Upload files</button>
+        <button class="btn small" id="fNewDoc"><svg class="ic sm"><use href="#i-book"/></svg>New doc</button>
+        <div class="hint">Or drop files anywhere on this tab: drafts, specs, slides, data notes, code. Text is extracted from PDF, Word, PowerPoint, notebooks, HTML and anything plain-text, so agents can read and search it (<code>bb search</code>, <code>bb context</code>).</div></div>
+      <div class="filters">
+        <div class="searchbox"><svg class="ic"><use href="#i-search"/></svg><input class="search" id="fq" placeholder="Filter files, or ask about the project  (Enter: search everything in it)"></div>
+        <button class="btn small" id="fSearchBtn" title="Rank everything in this project for a question: files (by page or line), items, experiments, thoughts, its papers and ideas"><svg class="ic sm"><use href="#i-spark"/></svg>Search project</button>
+        <div class="seg" id="fFkind"><button data-v="">All</button><button data-v="file">Files</button><button data-v="link">Links</button><button data-v="doc">Docs</button></div>
+        <button class="btn small" id="fCtx" title="Copy the whole project (open work, experiments, files, papers, ideas) as Markdown, to paste into any chat"><svg class="ic sm"><use href="#i-copy"/></svg>Copy project context</button>
+      </div>
+      <div id="psearch"></div>
+      <div class="card list" id="flist"></div>
+    </section>
+
     <section class="tab" id="tab-papers">
       <div id="laddP"></div>
       <div class="filters"><div class="searchbox"><svg class="ic"><use href="#i-search"/></svg><input class="search" id="pq" placeholder="Filter this project's papers…"></div>
@@ -798,6 +819,7 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
 <div class="toast" id="toast"></div>
 <div class="ldrop" id="ldrop"><div>Drop PDFs or a .bib file to add them</div></div>
 <input type="file" id="libFile" accept=".pdf,.bib,application/pdf" multiple hidden>
+<input type="file" id="projFile" multiple hidden>
 <input type="file" id="voiceFile" accept="audio/*" capture hidden>
 
 <dialog id="newDlg">
@@ -837,7 +859,7 @@ const TEMPLATES = {
   software:{label:"Software",cats:["Inbox","Features","Bugs","Infra","Docs"]},
   personal:{label:"Personal",cats:["Inbox","Health","Errands","Learning","Admin"]},
 };
-const TABS = ["focus","items","board","experiments","papers","thoughts","activity","settings"];
+const TABS = ["focus","items","board","experiments","files","papers","thoughts","activity","settings"];
 const ME = "me";
 let P = [], pVersion = null;          // project list (home)
 let cur = null, S = null, version = null, openId = null, pendingRefresh = false, view = "home";
@@ -1052,9 +1074,10 @@ function render(){
   $("#nThoughts").textContent=openTh||""; $("#nThoughts").style.display=openTh?"":"none";
   const runX=exps().filter(x=>x.status==="running").length;
   $("#nExps").textContent=runX?runX+" running":""; $("#nExps").style.display=runX?"":"none";
+  $("#nFiles").textContent=pfiles().length||""; $("#nFiles").style.display=pfiles().length?"":"none";
   const t=curTab();
   if(t==="focus") renderFocus(); if(t==="items") renderItems(); if(t==="board") renderBoard();
-  if(t==="experiments") renderExps(); if(t==="papers") renderProjPapers(); if(t==="thoughts") renderThoughts(); if(t==="activity") renderActivity(); if(t==="settings") renderSettings();
+  if(t==="experiments") renderExps(); if(t==="files") renderFiles(); if(t==="papers") renderProjPapers(); if(t==="thoughts") renderThoughts(); if(t==="activity") renderActivity(); if(t==="settings") renderSettings();
   if(openId) openKind!=="rec"?renderLibDrawer():renderDrawer(openId);
   if(!LB && !render.libLoading){ render.libLoading=true; loadLib().then(()=>{ if(view==="project"&&S) render() }).catch(()=>{}) }
   const np=LB?papers().filter(p=>(p.projects||[]).includes(cur)).length:0;
@@ -1352,12 +1375,14 @@ function renderExpDrawer(x,keepNote){
     </div>`;
   autosize($("#dTitle"));
 }
-const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id);
+const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id) || pfiles().find(f=>f.id===id);
 function renderDrawer(id){
   const D=$("#drawer");
   const keepNote=D.querySelector("#noteInput")?.value||"";
   const ex=exps().find(x=>x.id===id);
   if(ex) return renderExpDrawer(ex,keepNote);
+  const fl=pfiles().find(f=>f.id===id);
+  if(fl) return renderFileDrawer(fl,keepNote);
   const it=S.items.find(i=>i.id===id); if(!it){closeDrawer();return}
   const linked=exps().filter(x=>(x.related||[]).includes(it.id));
   const src=(it.sources||[]).map(s=>{const k=s[0];const m=S.meta.sources?.[k];return `<span class="chip tag" title="${esc(m?m.desc:"")}">${esc(m?m.label:k)} · ${esc(s.slice(1).replace(/^-/,""))}</span>`}).join("");
@@ -1388,7 +1413,7 @@ function renderDrawer(id){
 }
 function autosize(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
 const upd = (id,fields)=>api({op:"update",id,fields});
-const FIELD_MAP={dTitle:"title",dIssue:"issue",dFix:"fix",dProblem:"problem",dSetup:"setup",dResults:"results",dWhere:"location",dRelated:"related"};
+const FIELD_MAP={fTitle:"title",fDesc:"description",fTags:"tags",fRelated:"related",dTitle:"title",dIssue:"issue",dFix:"fix",dProblem:"problem",dSetup:"setup",dResults:"results",dWhere:"location",dRelated:"related"};
 
 /* ---------- voice input ---------- */
 let rec=null, busyMic=null, httpsPort=0;
@@ -1496,11 +1521,12 @@ $("#drawer").addEventListener("click",e=>{
   if(openKind==="topic"){ topicDrawerClick(e); return }
   const mv=e.target.closest("[data-mdedit]"); if(mv && !e.target.closest("a") && !String(getSelection())) mdEdit(mv.dataset.mdedit);
   if(e.target.closest("#notePost")) postNote();
+  fileDrawerClick(e);
   if(e.target.closest("#dDelete") && confirm("Delete "+openId+"? This can't be undone.")){api({op:"delete",id:openId});closeDrawer()}
 });
 $("#drawer").addEventListener("input",e=>{
   if(e.target.id==="dProg") $("#dProgV").textContent=e.target.value+"%";
-  if(e.target.id==="dTitle") autosize(e.target);
+  if(e.target.id==="dTitle"||e.target.id==="fTitle") autosize(e.target);
 });
 $("#drawer").addEventListener("change",e=>{
   if(e.target.id==="tAdd" && e.target.value){ const v=e.target.value, x=openKind==="idea"?findIdea(openId):findPaper(openId);
@@ -1512,15 +1538,16 @@ $("#drawer").addEventListener("change",e=>{
 $("#drawer").addEventListener("focusout",e=>{
   if(openKind!=="rec"){ ({idea:ideaFocusout,topic:topicFocusout}[openKind]||paperFocusout)(e); if(pendingRefresh && !$("#drawer").contains(e.relatedTarget)){pendingRefresh=false;refresh()} return }
   const it=findRec(openId); if(!it) return;
+  if(e.target.id==="fBody"){ docFocusout(e,it); return }
   const f=FIELD_MAP[e.target.id];
-  const curv=f==="related"?(it.related||[]).join(", "):(it[f]||"");
+  const curv=Array.isArray(it[f])?it[f].join(", "):(it[f]||"");
   const mv=$(`[data-mdedit="${e.target.id}"]`);
   if(mv && e.target.value.trim()===curv){e.target.classList.add("hidden");mv.classList.remove("hidden")}
   if(f && e.target.value.trim()!==curv) upd(openId,{[f]:f==="related"?e.target.value.toUpperCase():e.target.value.trim()});
   else if(pendingRefresh && !$("#drawer").contains(e.relatedTarget)){pendingRefresh=false;refresh()}
 });
 $("#drawer").addEventListener("keydown",e=>{
-  if(["dTitle","dWhere","dRelated","lTitle","lShort","lAuthors","lYear","lVenue","lTags","iTitle","iBuilds","iTags","tTitle"].includes(e.target.id) && e.key==="Enter"){e.preventDefault();e.target.blur()}
+  if(["fTitle","fTags","fRelated","dTitle","dWhere","dRelated","lTitle","lShort","lAuthors","lYear","lVenue","lTags","iTitle","iBuilds","iTags","tTitle"].includes(e.target.id) && e.key==="Enter"){e.preventDefault();e.target.blur()}
   if(e.target.id==="noteInput" && e.key==="Enter" && (e.metaKey||e.ctrlKey)) postNote();
 });
 function postNote(){const t=$("#noteInput");if(!t.value.trim())return;const v=t.value;t.value="";
@@ -1814,14 +1841,182 @@ $("#fLProj").onchange=e=>{ui.lib.proj=e.target.value;persist();renderLibrary()};
 $("#fLTag").onchange=e=>{ui.lib.tag=e.target.value;persist();renderLibrary()};
 $("#fLTopic").onchange=e=>{ui.lib.ltopic=e.target.value;persist();renderLibrary()};
 $("#fLSort").onchange=e=>{ui.lib.sort=e.target.value;persist();renderLibrary()};
-/* drop PDFs on the library page or a project's Papers tab */
-const dropOK=()=>view==="library"||(view==="project"&&curTab()==="papers");
+/* drop PDFs on the library page or a project's Papers tab; any file on a project's Files tab */
+const dropOK=()=>view==="library"||(view==="project"&&["papers","files"].includes(curTab()));
+const dropFiles=()=>view==="project"&&curTab()==="files";
 let dragDepth=0;
-window.addEventListener("dragenter",e=>{ if(dropOK()&&[...e.dataTransfer.types].includes("Files")){dragDepth++;$("#ldrop").classList.add("on")} });
+window.addEventListener("dragenter",e=>{ if(dropOK()&&[...e.dataTransfer.types].includes("Files")){dragDepth++;
+  $("#ldrop div").textContent=dropFiles()?"Drop files to add them to this project":"Drop PDFs or a .bib file to add them"; $("#ldrop").classList.add("on")} });
 window.addEventListener("dragleave",()=>{ if(--dragDepth<=0){dragDepth=0;$("#ldrop").classList.remove("on")} });
 window.addEventListener("dragover",e=>{ if(dropOK()&&[...e.dataTransfer.types].includes("Files")) e.preventDefault() });
 window.addEventListener("drop",e=>{ if(!dropOK()||!e.dataTransfer.files.length) return; e.preventDefault(); dragDepth=0; $("#ldrop").classList.remove("on");
+  if(dropFiles()){ uploadProjFiles(e.dataTransfer.files); return }
   uploadFiles([...e.dataTransfer.files].filter(f=>/\.(pdf|bib)$/i.test(f.name)),view==="project"?cur:"") });
+
+/* ---------- project files & resources (F ids: uploads, links and docs, with their text extracted) ---------- */
+const FKIND = {file:{label:"File",i:"file"}, link:{label:"Link",i:"link"}, doc:{label:"Doc",i:"book"}};
+const INLINE_MIME = ["application/pdf","image/png","image/jpeg","image/gif","image/webp","text/plain","text/markdown","text/csv"];
+const pfiles = () => (S&&S.files)||[];
+const fileUrl = (f,dl) => `/api/p/${encodeURIComponent(cur)}/files/${f.id}${dl?"?download=1":""}`;
+const fsize = n => n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1)+" MB";
+const fHost = u => { try{ return new URL(u).host }catch(e){ return u||"" } };
+let fText={}, psState=null;   // fText: "F03:sha" → extracted text (null while loading)
+function fmeta(f){
+  return [f.kind==="link"?fHost(f.url):(f.name&&f.name!==f.title?f.name:""), f.kind==="file"&&f.size?fsize(f.size):"",
+    f.pages?f.pages+(f.kind==="file"&&/presentation/.test(f.mime)?" slide":" page")+(f.pages===1?"":"s"):f.lines&&f.chars?f.lines+" line"+(f.lines===1?"":"s"):"",
+    f.kind==="link"&&!f.blob?"not fetched":f.blob&&!f.chars?(f.kind==="doc"?"empty":"no text"):""].filter(Boolean).join(" · ");
+}
+function frowHTML(f){
+  const d=plain(firstLine(f.description));
+  return `<div class="prow" data-id="${f.id}"><span class="muted" style="display:flex" title="${FKIND[f.kind].label}">${ic(FKIND[f.kind].i)}</span><span class="rid">${f.id}</span>
+    <div class="pmain"><div class="ptitle">${f.pinned?`<span style="color:var(--p2)" title="Pinned">★</span> `:""}${esc(f.title)}</div><div class="psub">${esc([fmeta(f),ago(f.added)+" by "+(f.by||"?")].filter(Boolean).join(" · "))}</div>${d?`<div class="ptldr">${esc(d)}</div>`:""}</div>
+    <span class="rmeta">${(f.tags||[]).slice(0,3).map(t=>`<span class="chip tag">#${esc(t)}</span>`).join("")}${(f.related||[]).slice(0,3).map(r=>`<span class="chip rel" data-open="${esc(r)}">${esc(r)}</span>`).join("")}
+      ${(f.notes||[]).length?`<span class="muted" style="font-size:12px;display:flex;align-items:center;gap:3px">${ic("msg","sm")}${f.notes.length}</span>`:""}</span></div>`;
+}
+function renderFiles(){
+  document.querySelectorAll("#fFkind button").forEach(b=>b.classList.toggle("on",b.dataset.v===(ui.fkind||"")));
+  const q=$("#fq").value.trim().toLowerCase(), all=pfiles();
+  const list=all.filter(f=>(!ui.fkind||f.kind===ui.fkind) && (!q||q.split(/\s+/).every(w=>[f.id,f.title,f.name,f.url,f.description,(f.tags||[]).join(" "),(f.notes||[]).map(n=>n.text).join(" ")].join(" ").toLowerCase().includes(w))))
+    .sort((a,b)=>(!!b.pinned-!!a.pinned)||(b.added||"").localeCompare(a.added||""));
+  $("#flist").style.display=!list.length&&q&&psState&&psState.q.toLowerCase()===q?"none":"";
+  $("#flist").innerHTML=list.length?list.map(frowHTML).join("")
+    :emptyHTML("folder",all.length?"No files match. Press Enter to search inside them and the rest of the project.":"No files yet. Upload the project's drafts, specs, slides, data notes or code, save links, or write a doc. Agents then read and search them with everything else in the project.");
+  renderPSearch();
+}
+async function uploadProjFiles(fs){
+  fs=[...fs]; if(!fs.length) return;
+  let added=0, existed=0, failed=0;
+  for(const [i,f] of fs.entries()){
+    toast(`Uploading ${i+1}/${fs.length}: ${f.name}`,"upload");
+    try{
+      const r=await fetch(`/api/p/${encodeURIComponent(cur)}/upload?who=${encodeURIComponent(ME)}`,{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Filename":encodeURIComponent(f.name)},body:f});
+      const j=await r.json().catch(()=>({error:"bad response"})); if(!r.ok) throw new Error(j.error||r.status);
+      S=j; version=j.version; j.existed?existed++:added++;
+    }catch(e){ failed++; toast(`${f.name}: ${e.message}`,"alert"); await new Promise(r=>setTimeout(r,1500)) }
+  }
+  render();
+  toast(`${added} added`+(existed?`, ${existed} already here`:"")+(failed?`, ${failed} failed`:""),failed?"alert":"check");
+}
+async function addLink(){
+  const inp=$("#fLink"), url=inp.value.trim(); if(!url) return;
+  toast("Fetching the page…","link");
+  try{ const j=await http(`/api/p/${encodeURIComponent(cur)}/link`,{url}); S=j; version=j.version; inp.value=""; render();
+    toast(j.existed?`Already here as ${j.id}`:j.warning?`Saved ${j.id} without its text: ${j.warning}`:`Added ${j.id}`,j.warning?"alert":"check"); openDrawer(j.id) }
+  catch(e){ toast(e.message,"alert") }
+}
+async function newDoc(){
+  const t=prompt("Title of the new doc (meeting notes, a plan, a spec…):"); if(!t) return;
+  try{ const j=await http(`/api/p/${encodeURIComponent(cur)}/doc`,{title:t,text:""}); S=j; version=j.version; render(); openDrawer(j.id);
+    setTimeout(()=>{ const ta=$("#fBody"); if(ta){ ta.classList.remove("hidden"); ta.focus() } },50) }
+  catch(e){ toast(e.message,"alert") }
+}
+function renderFileDrawer(f,keepNote){
+  const D=$("#drawer"), K=FKIND[f.kind], key=f.id+":"+f.sha256;
+  const old=D.querySelector("#fBody"), keepBody=old&&old.dataset.key===key&&old.value!==(fText[key]??"")?old.value:null;
+  if(f.chars && fText[key]===undefined){ fText[key]=null;
+    http(`/api/p/${encodeURIComponent(cur)}/files/${f.id}/text`).then(j=>{ fText[key]=j.text }).catch(()=>{ fText[key]="" })
+      .then(()=>{ if(openId===f.id&&view==="project") renderDrawer(f.id) }) }
+  const tx=f.chars?fText[key]:"", full=renderFileDrawer.full===key;
+  const acts=[f.blob&&f.kind!=="doc"?(INLINE_MIME.includes(f.mime)?`<a class="btn small primary" href="${fileUrl(f)}" target="_blank" rel="noopener">${ic("file","sm")}Open</a>`:""):"",
+    f.kind==="link"?`<a class="btn small primary" href="${esc(f.url)}" target="_blank" rel="noopener">${ic("link","sm")}Open link</a>`:"",
+    f.blob?`<a class="btn small" href="${fileUrl(f,true)}">${ic("upload","sm")}Download${f.kind==="link"?" saved copy":""}</a>`:"",
+    f.kind==="link"?`<button class="btn small" data-frefetch title="Fetch the page again and keep its new text">${ic("search","sm")}Refetch</button>`:"",
+    `<button class="btn small" data-fpin>${f.pinned?"★ Pinned":"☆ Pin"}</button>`].join("");
+  let content;
+  if(f.kind==="doc") content=tx===null?`<div class="muted">Loading…</div>`
+    :`${keepBody===null&&tx?mdView("fBody",tx,"field"):""}<textarea class="field mono${keepBody===null&&tx?" hidden":""}" id="fBody" data-key="${esc(key)}" rows="${rows(keepBody??tx,8,28)}" placeholder="Write in Markdown. It saves when you click away.">${esc(keepBody??tx??"")}</textarea>`;
+  else if(!f.chars) content=`<div class="muted" style="font-size:13px">${f.kind==="link"&&!f.blob?"The page couldn't be fetched, so only the link is kept. Try Refetch, or describe it below.":"No text could be extracted from this file. Describe it below so agents know what it is."}</div>`;
+  else content=tx===null?`<div class="muted">Loading…</div>`:`<pre class="ftext">${esc(full?tx:tx.slice(0,6000))}</pre>`
+    +(tx.length>6000?`<button class="ghost" data-fmore style="margin-top:6px">${full?"Show less":`Show all ${Math.round(tx.length/1000)}k characters`}</button>`:"");
+  D.innerHTML=`<div class="dhead"><span class="rid">${f.id}</span>
+      <textarea class="dtitle" id="fTitle" rows="1">${esc(f.title)}</textarea>
+      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+    <div class="dbody">
+      <div class="timeline">${ic(K.i,"sm")}<span>${K.label}</span>${fmeta(f)?`<span>${esc(fmeta(f))}</span>`:""}<span>${ic("clock","sm")}added ${ago(f.added)} by ${esc(f.by||"?")}</span></div>
+      <div class="pacts" style="margin-top:12px">${acts}</div>
+      <div class="ctrl">
+        <label>Tags</label><input class="inp" id="fTags" value="${esc((f.tags||[]).join(", "))}" placeholder="comma-separated">
+        <label>For items</label><input class="inp" id="fRelated" value="${esc((f.related||[]).join(", "))}" placeholder="item or experiment ids, e.g. N05, X02">
+      </div>
+      <div class="sec"><h5>${ic("user","sm")}Description${micBtn("fDesc")}</h5>${mdView("fDesc",f.description,"field")}<textarea class="field${f.description?" hidden":""}" id="fDesc" rows="${rows(f.description,2,10)}" placeholder="What it is and why it matters for the project…">${esc(f.description)}</textarea></div>
+      <div class="sec"><h5>${ic("file","sm")}${f.kind==="doc"?"Content":"Extracted text"}</h5>${content}</div>
+      ${notesHTML(f,keepNote)}
+      <div class="sec" style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
+        <span class="muted" style="font-size:12px;display:flex;gap:5px;align-items:center">${ic("clock","sm")}Updated ${ago(f.updated)}</span>
+        <button class="ghost danger" id="dDelete">${ic("trash","sm")}Delete ${f.kind}</button></div>
+    </div>`;
+  autosize($("#fTitle"));
+}
+function docFocusout(e,f){
+  const key=f.id+":"+f.sha256, v=e.target.value, mv=$('[data-mdedit="fBody"]');
+  if(v===(fText[key]??"")){ if(mv){ e.target.classList.add("hidden"); mv.classList.remove("hidden") } return }
+  http(`/api/p/${encodeURIComponent(cur)}/doc`,{id:f.id,text:v}).then(j=>{ S=j; version=j.version;
+    const nf=pfiles().find(x=>x.id===f.id); if(nf) fText[nf.id+":"+nf.sha256]=v; render(); toast("Doc saved","check") }).catch(er=>toast(er.message,"alert"));
+}
+function fileDrawerClick(e){
+  const f=pfiles().find(x=>x.id===openId); if(!f) return;
+  if(e.target.closest("[data-fpin]")){ upd(f.id,{pinned:!f.pinned}); return }
+  if(e.target.closest("[data-fmore]")){ const key=f.id+":"+f.sha256; renderFileDrawer.full=renderFileDrawer.full===key?null:key; renderDrawer(f.id); return }
+  if(e.target.closest("[data-frefetch]")){ toast("Fetching the page again…","link");
+    http(`/api/p/${encodeURIComponent(cur)}/refetch`,{id:f.id}).then(j=>{ S=j; version=j.version; render(); toast(j.changed?"Updated with the page's new text":"The page hasn't changed","check") }).catch(er=>toast(er.message,"alert")) }
+}
+/* search the whole project (files by page/line, items, experiments, thoughts, its papers and ideas) */
+const PSTYPE = {item:"list", experiment:"flask", thought:"bulb", file:"file", paper:"book", idea:"spark"};
+function psTitle(r){
+  const id=r.id;
+  if(id[0]==="P"){ const p=findPaper(id); return p?(p.short&&!p.title.toLowerCase().startsWith(p.short.toLowerCase())?p.short+": ":"")+p.title:id }
+  if(id[0]==="I"){ const i=findIdea(id); return i?i.title:id }
+  if(id[0]==="T"){ const t=(S.thoughts||[]).find(x=>x.id===id); return t?firstLine(t.text).slice(0,140):id }
+  const x=findRec(id); return x?x.title:id;
+}
+async function runPSearch(){
+  const q=$("#fq").value.trim(); if(!q){ psState=null; renderPSearch(); toast("Type a question first","search"); return }
+  if(!LB) await loadLib().catch(()=>{});
+  psState={q,slug:cur,loading:true}; renderPSearch();
+  try{ const res=await http(`/api/p/${encodeURIComponent(cur)}/search?`+new URLSearchParams({q,k:12})); if(psState&&psState.q===q) Object.assign(psState,{res,loading:false}) }
+  catch(e){ psState=null; toast(e.message,"alert") }
+  renderPSearch();
+}
+const psMdUrl = () => `/api/p/${encodeURIComponent(cur)}/search?`+new URLSearchParams({q:psState.q,k:12,format:"md"});
+function renderPSearch(){
+  const el=$("#psearch"); if(!el) return;
+  if(!psState||psState.slug&&psState.slug!==cur){ el.innerHTML=""; return }
+  const st=psState, r=st.res, terms=(st.q.match(/"([^"]+)"|\S+/g)||[]).map(x=>x.replace(/"/g,"")).filter(x=>x.length>3);
+  el.innerHTML=`<div class="card list ffind" style="margin-bottom:14px"><div class="ghead2">${ic("spark","sm")}<span>In this project, for <b>${esc(st.q)}</b></span>
+      <span class="muted">${st.loading?"searching…":r.results.length+" result"+(r.results.length===1?"":"s")}</span>
+      <span style="margin-left:auto;display:flex;gap:6px">${st.loading||!r.results.length?"":`<button class="btn small primary" data-pscopy>${ic("copy","sm")}Copy as context</button><a class="btn small" href="${psMdUrl()}" target="_blank" rel="noopener">${ic("file","sm")}Text</a>`}
+      <button class="ghost" data-psclose>${ic("x","sm")}</button></span></div>
+    ${st.loading?"":r.results.length?r.results.map(x=>{ const f=x.type==="file"&&pfiles().find(y=>y.id===x.id), kind=f?f.kind:x.type;
+      return `<div class="fpaper"><div class="prow" data-psopen="${esc(x.id)}"><span class="muted" style="display:flex" title="${esc(kind)}">${ic(f?FKIND[f.kind].i:PSTYPE[x.type]||"file")}</span><span class="rid">${esc(x.id)}</span>
+        <div class="pmain"><div class="ptitle">${esc(psTitle(x))}</div><div class="psub">${esc(f?[kind,fmeta(f)].filter(Boolean).join(" · "):kind)}</div></div><span class="rmeta"></span></div>
+      ${x.passages.map(ps=>`<div class="fpass" data-psopen="${esc(x.id)}" data-psat="${esc(ps.at)}">${ps.at?`<span class="chip tag">${esc(ps.at)}</span>`:"<span></span>"}<span>${hl(ps.text,terms)}</span></div>`).join("")}</div>` }).join("")
+      :emptyHTML("search","Nothing in this project matches. Try other words; the whole library is searched from the Library page.")}</div>`;
+}
+document.addEventListener("click",e=>{
+  if(view!=="project") return;
+  if(e.target.closest("[data-psclose]")){ e.stopPropagation(); psState=null; renderPSearch(); return }
+  if(e.target.closest("[data-pscopy]")&&psState){ e.stopPropagation(); fetch(psMdUrl()).then(r=>r.text()).then(t=>navigator.clipboard.writeText(t)).then(()=>toast("Copied. Paste it into any chat with your question","copy"),er=>toast("Copy failed: "+er.message+" (use Text instead)","alert")); return }
+  const o=e.target.closest("[data-psopen]"); if(!o) return;
+  e.stopPropagation();
+  const id=o.dataset.psopen, pg=((o.dataset.psat||"").match(/^p\.(\d+)/)||[])[1];
+  if(id[0]==="P"){ const p=findPaper(id); if(pg&&p&&p.pdf) window.open(`/api/library/pdf/${id}#page=${pg}`,"_blank","noopener"); else openPaper(id); return }
+  if(id[0]==="I"){ openIdea(id); return }
+  if(id[0]==="T"){ go(`#/${encodeURIComponent(cur)}/thoughts`); return }
+  const f=pfiles().find(x=>x.id===id);
+  if(f&&pg&&f.mime==="application/pdf"){ window.open(fileUrl(f)+`#page=${pg}`,"_blank","noopener"); return }
+  if(findRec(id)) openDrawer(id);
+},true);
+$("#fq").addEventListener("input",renderFiles);
+$("#fq").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); runPSearch() } });
+$("#fSearchBtn").onclick=runPSearch;
+$("#fFkind").onclick=e=>{const b=e.target.closest("button");if(!b)return;ui.fkind=b.dataset.v;persist();renderFiles()};
+$("#fLinkAdd").onclick=addLink;
+$("#fLink").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); addLink() } });
+$("#fUpload").onclick=()=>$("#projFile").click();
+$("#projFile").onchange=e=>{ const fs=[...e.target.files]; e.target.value=""; uploadProjFiles(fs) };
+$("#fNewDoc").onclick=newDoc;
+$("#fCtx").onclick=()=>fetch(`/api/p/${encodeURIComponent(cur)}/context`).then(r=>r.text()).then(t=>navigator.clipboard.writeText(t))
+  .then(()=>toast("Project context copied. Paste it into any chat","copy"),er=>toast("Copy failed: "+er.message,"alert"));
 
 /* ---------- research ideas (in the library) ---------- */
 const ISTAT = {raw:{label:"Raw",c:"var(--todo)",i:"bulb"}, promising:{label:"Promising",c:"var(--p2)",i:"spark"},

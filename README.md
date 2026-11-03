@@ -2,7 +2,10 @@
 
 A small, calm, self-hosted board for when your head is too full. It holds your **projects**, and inside each
 one your open items (with priorities and % progress), the decisions waiting on you, the side **experiments**
-you're running (setup, results, outcome), a brain-dump inbox and a notes thread on every item and experiment.
+you're running (setup, results, outcome), its **files and resources** (drafts, specs, slides, data notes, code, links,
+docs you write in the app; their text is extracted), a brain-dump inbox and a notes thread on every item and experiment.
+An agent can load a whole project as context (`context`: open work, decisions, experiments, files, papers, ideas) or
+search everything in it at once (`search`: page- and line-cited passages from the files, plus items, papers, ideas).
 Next to the projects sits a **paper library** shared by all of them: PDFs with extracted full text, metadata
 looked up on arXiv/Semantic Scholar/Crossref, BibTeX in and out, and a structured *card* per paper that agents
 write after reading it, so the library can be used as context for brainstorming. A **topic map** places the papers
@@ -80,6 +83,9 @@ python3 brainboard/cli.py -p thesis summary | next | list | show ID | set ID k=v
 python3 brainboard/cli.py -p thesis exp | exp-add "Rerun with seed 7" --problem "…" --where host:~/runs --related E09
 python3 brainboard/cli.py -p thesis set X01 status=done outcome=worked results="…"
 python3 brainboard/cli.py -p thesis project-set color=#0e8f87 archived=yes
+python3 brainboard/cli.py -p thesis file-add draft.tex review.pdf --desc "…" | file-add --url https://… | file-add --doc "Notes" --file n.md
+python3 brainboard/cli.py -p thesis files | file-text F03 --pages 2 | file-get F03 | file-write F07 --file n.md
+python3 brainboard/cli.py -p thesis search "what did reviewer 2 ask?" [--only files,items] | context [--brief | --full]
 python3 brainboard/cli.py paper-add arxiv:2401.12345 --projects thesis   # or --pdf file.pdf, --bib refs.bib
 python3 brainboard/cli.py papers | show P03 | paper-text P03 --pages 2-4 | grep '"query graph" LLM'
 python3 brainboard/cli.py paper-card P03 --file card.json | paper-refresh | -p thesis bib > refs.bib
@@ -96,7 +102,10 @@ parent, then the config default (`cli.py use SLUG`), then the only active projec
 rev) · `items[]` (id, title, category, priority P1–P3, status todo/doing/decide/blocked/done/skip, progress,
 owner, location, anchor, issue, fix, sources, tags, notes[]) · `experiments[]` (id X…, title, status
 planned/running/done/failed/dropped, outcome worked/inconclusive/didnt, owner, problem, setup, location,
-results, related item ids, started, ended, notes[]) · `thoughts[]` · `activity[]`.
+results, related item ids, started, ended, notes[]) · `files[]` (id F…, kind file/link/doc, title, name, url,
+description, mime, size, sha256, blob, pages, lines, chars, tags, related, pinned, notes[]) · `thoughts[]` · `activity[]`.
+A file's bytes live in `<home>/files/<slug>/<sha16>.<ext>` with its extracted text next to it (`<sha16>.text`; PDF
+pages and slides separated by form feeds); deleted or replaced content goes to `<home>/trash/`.
 
 `<home>/library/library.json` = `papers[]` (id P…, title, short, authors, year, venue, doi, arxiv, url, abstract,
 bibkey, tags, projects, reading to-read/skimmed/read/key, summary, card{tldr, problem, approach, contributions,
@@ -107,4 +116,5 @@ title, parent topic id, position, questions, notes[]).
 
 HTTP API: `GET /api/library`, `POST /api/library/op|upload|import|bib|refresh`, `GET /api/library/pdf|text/<id>`,
 `GET /api/library/grep|bib`, `GET /api/library/context/<C id>`, `GET /api/library/find?q=…[&format=md]`; `GET|POST /api/chats`, `GET|POST /api/chats/<K id>`, `POST /api/chats/<K id>/send` (SSE); `GET /api/projects`, `POST /api/projects` (`create`/`delete`), `GET /api/p/<slug>/state|version`,
-`POST /api/p/<slug>/op`.
+`POST /api/p/<slug>/op`, `POST /api/p/<slug>/upload|link|doc|refetch`, `GET /api/p/<slug>/files/<F id>[/text]`,
+`GET /api/p/<slug>/search?q=…[&format=md]`, `GET /api/p/<slug>/context?level=brief|normal|full`.

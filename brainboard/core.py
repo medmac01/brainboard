@@ -6,6 +6,9 @@ thoughts, activity). Every writer (web server, CLI, any agent) goes through
 apply_op(), which takes that project's file lock, re-reads the file, applies
 one operation, bumps `rev`, logs activity and writes atomically.
 
+Project files and resources (F01, …) keep their metadata in the board's `files` list; the bytes and their
+extracted text live in files/<slug>/<sha256 prefix>.<ext> and .text (see files.py).
+
 Older single-board installs (BRAINBOARD_DATA=…/board.json) are migrated on
 first start: the board becomes the first project and the old file is renamed
 to board.json.migrated.
@@ -26,6 +29,7 @@ HOME = os.path.abspath(os.path.expanduser(
     or (os.path.dirname(_LEGACY_ENV) if _LEGACY_ENV else os.path.join(HERE, "..", "data"))))
 PROJECTS = os.path.join(HOME, "projects")
 TRASH = os.path.join(HOME, "trash")
+FILES = os.path.join(HOME, "files")
 LEGACY = os.path.abspath(_LEGACY_ENV) if _LEGACY_ENV else os.path.join(HOME, "board.json")
 
 DEFAULT_CATEGORIES = ["Inbox", "Build", "Research", "Writing", "Admin"]
@@ -41,6 +45,8 @@ ITEM_FIELDS = {
 EXP_STATUSES = ["planned", "running", "done", "failed", "dropped"]
 OUTCOMES = ["", "worked", "inconclusive", "didnt"]
 EXP_FIELDS = {"title", "status", "outcome", "owner", "problem", "setup", "location", "results", "related", "tags"}
+FILE_KINDS = ["file", "link", "doc"]
+FILE_FIELDS = {"title", "description", "tags", "related", "pinned"}
 META_FIELDS = {"title", "description", "icon", "color", "categories", "people", "archived"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 ACTIVITY_CAP = 500
@@ -75,7 +81,7 @@ def empty_board(title="My project", **meta):
          "created": now(), "updated": now(), "updated_by": "brainboard", "archived": False,
          "sources": {}, "categories": list(DEFAULT_CATEGORIES), "people": list(DEFAULT_PEOPLE)}
     m.update(meta)
-    return {"meta": m, "items": [], "experiments": [], "thoughts": [], "activity": []}
+    return {"meta": m, "items": [], "experiments": [], "files": [], "thoughts": [], "activity": []}
 
 
 def ensure_home():
@@ -188,14 +194,52 @@ def _exp_times(fields, ex):
 
 
 def _locate(data, id_):
-    """Find an item or an experiment by id. Returns (record, is_experiment)."""
-    for x in data["items"]:
-        if x["id"] == id_:
-            return x, False
-    for x in data.setdefault("experiments", []):
-        if x["id"] == id_:
-            return x, True
+    """Find an item, experiment or file by id. Returns (record, collection name)."""
+    for coll in ("items", "experiments", "files"):
+        for x in data.setdefault(coll, []):
+            if x["id"] == id_:
+                return x, coll
     raise KeyError(f"no such id: {id_}")
+
+
+def _clean_file(fields):
+    bad = set(fields) - FILE_FIELDS
+    if bad:
+        raise ValueError(f"unknown file field(s): {', '.join(sorted(bad))} (allowed: {', '.join(sorted(FILE_FIELDS))})")
+    f = dict(fields)
+    for k in ("tags", "related"):
+        if k in f:
+            f[k] = _as_list(f[k])
+    if "related" in f:
+        f["related"] = [x.upper() for x in f["related"]]
+    for k in ("title", "description"):
+        if k in f:
+            f[k] = str(f[k] or "").strip()
+    if "title" in f and not f["title"]:
+        raise ValueError("a file needs a title")
+    if "pinned" in f:
+        f["pinned"] = f["pinned"] in (True, 1, "1", "true", "yes")
+    return f
+
+
+def blob_path(slug, name):
+    """Where a project file's bytes (or, with a .txt name, its extracted text) live."""
+    if not re.match(r"^[0-9a-f]{16}(\.[a-z0-9]{1,10})?$", name or ""):
+        raise ValueError(f"bad blob name: {name!r}")
+    path(slug)
+    return os.path.join(FILES, slug, name)
+
+
+def _trash_blob(slug, data, f):
+    """Move a deleted file's bytes and text to trash/, unless another record still uses them."""
+    if not f.get("blob") or any(x.get("blob") == f["blob"] for x in data.get("files", [])):
+        return
+    os.makedirs(TRASH, exist_ok=True)
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    for name in {f["blob"], f["blob"].split(".")[0] + ".text"}:
+        src = blob_path(slug, name)
+        if os.path.exists(src):
+            os.replace(src, os.path.join(TRASH, f"{slug}.{stamp}.{f['id']}.{name}"))
 
 
 def _as_list(v):
@@ -241,12 +285,22 @@ def _describe(fields):
 
 def apply_op(slug, op, who="me"):
     """Apply one operation dict to a project. Returns the project's new full state."""
-    kind = op.get("op")
+    kind, last = op.get("op"), None
     with locked(slug):
         data = load(slug)
         items, thoughts = data["items"], data.setdefault("thoughts", [])
         exps = data.setdefault("experiments", [])
-        if kind == "update" and _locate(data, op["id"])[1]:
+        files = data.setdefault("files", [])
+        if kind == "update" and _locate(data, op["id"])[1] == "files":
+            fl = _find(files, op["id"])
+            fields = _clean_file(dict(op["fields"]))
+            changed = {k: v for k, v in fields.items() if fl.get(k) != v}
+            if not changed:
+                return data
+            fl.update(changed)
+            fl["updated"] = now()
+            _log(data, who, _describe(changed), fl["id"])
+        elif kind == "update" and _locate(data, op["id"])[1] == "experiments":
             ex = _find(exps, op["id"])
             fields = _clean_exp(dict(op["fields"]))
             _exp_times(fields, ex)
@@ -291,9 +345,30 @@ def apply_op(slug, op, who="me"):
             it.update(fields)
             items.append(it)
             _log(data, who, f"added “{it['title']}”", it["id"])
+        elif kind == "file_add":  # files.py writes the bytes first, then records them here
+            f = dict(op["record"])
+            if f.get("kind") not in FILE_KINDS:
+                raise ValueError(f"file kind must be one of {FILE_KINDS}")
+            f.update(_clean_file({k: f[k] for k in FILE_FIELDS if k in f}))
+            fl = {"id": _next_id(files, "F"), "kind": "file", "title": "", "name": "", "description": "", "url": "",
+                  "mime": "", "size": 0, "sha256": "", "blob": "", "pages": 0, "lines": 0, "chars": 0, "tags": [], "related": [],
+                  "pinned": False, "notes": [], "by": who, "added": now(), "updated": now()}
+            fl.update({k: v for k, v in f.items() if k in fl and k not in ("id", "notes", "added", "updated")})
+            files.append(fl)
+            last = fl["id"]
+            _log(data, who, f"added {fl['kind']} “{fl['title'][:90]}”", fl["id"])
+        elif kind == "file_content":  # files.py: new bytes/text for an existing file (an edited doc, a refetched link)
+            fl = _find(files, op["id"])
+            old = dict(fl)
+            fl.update({k: op["record"][k] for k in ("mime", "size", "sha256", "blob", "pages", "lines", "chars", "name", "url", "title") if k in op["record"]})
+            fl["updated"] = now()
+            _trash_blob(slug, data, old)
+            _log(data, who, "updated the content" if fl["kind"] == "doc" else "refetched", fl["id"])
         elif kind == "delete":
-            it, is_exp = _locate(data, op["id"])
-            (exps if is_exp else items).remove(it)
+            it, coll = _locate(data, op["id"])
+            data[coll].remove(it)
+            if coll == "files":
+                _trash_blob(slug, data, it)
             _log(data, who, f"deleted “{it['title']}”", it["id"])
         elif kind == "note":
             it = _locate(data, op["id"])[0]
@@ -328,6 +403,8 @@ def apply_op(slug, op, who="me"):
         data["meta"]["updated"] = now()
         data["meta"]["updated_by"] = who
         save(slug, data)
+        if last:
+            data["last"] = last
         return data
 
 
@@ -368,7 +445,7 @@ def stats(data):
     by = {s: sum(1 for i in data["items"] if i["status"] == s) for s in STATUSES}
     ex = {s: sum(1 for x in data.get("experiments", []) if x["status"] == s) for s in EXP_STATUSES}
     return {"percent": round(pct, 1), "counts": by, "total": len(data["items"]), "experiments": ex,
-            "open_thoughts": sum(1 for t in data.get("thoughts", []) if not t.get("done"))}
+            "files": len(data.get("files", [])), "open_thoughts": sum(1 for t in data.get("thoughts", []) if not t.get("done"))}
 
 
 def summary(slug):

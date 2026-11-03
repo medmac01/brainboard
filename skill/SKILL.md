@@ -20,6 +20,16 @@ Resolution order: `-p`, `$BRAINBOARD_PROJECT`, a `.brainboard` file (one line: t
 parent, the config default (`bb use <slug>`), or the only active project. If several projects match the
 request and nothing pins one, ask the user which project — don't guess.
 
+## Load the project first
+```bash
+bb -p <slug> context                 # the whole project as Markdown: open thoughts, decisions, open work, experiments,
+                                     #   files and resources, tagged papers (tl;drs), ideas, recent activity
+bb -p <slug> context --brief         # one line per record; --full adds docs, small text files and paper cards
+bb -p <slug> search "what did reviewer 2 ask about the threat model?"   # everything ranked, with cited passages
+```
+Start a non-trivial task with `context`; use `search` whenever you need what the project already knows (a decision,
+a result, a draft paragraph, a reviewer comment) before asking the user or guessing.
+
 ## "Check the board"
 1. `bb -p <slug> inbox`. This lists, **per item**, every note by the user (`me`) posted after your own last
    note on that item, plus the user's open thoughts. `--from all` also includes other agents' notes. Don't filter by a global timestamp. Notes
@@ -39,6 +49,25 @@ bb -p S add "New issue" --cat Inbox --priority P1 --issue "…"
 bb -p S thought "Question for the user: …"
 bb -p S list --status todo,doing --priority P1
 ```
+## Files and resources (per project)
+Each project keeps its files (`F03`): uploads (drafts, specs, slides, data notes, code; text is extracted from PDF,
+Word, PowerPoint, notebooks, HTML and anything plain-text), links (the page's or PDF's text is fetched and kept) and
+docs (Markdown written by the user or you: meeting notes, plans). `show`, `set` and `note` take F ids.
+```bash
+bb -p S files                                 # list (--kind file,link,doc · --tag · -q)
+bb -p S file-text F03 --pages 2-3             # PDFs/slides by page; other text: --lines 120-160 (numbered)
+bb -p S search "…" --only files               # ranked passages; cite as F03 p.4 or F05 L120-160
+bb -p S file-add results.csv draft.tex --desc "what it is, why it matters" --tags eval --related N05
+bb -p S file-add --url https://…              # a web page or PDF, kept with its text
+bb -p S file-add --doc "Meeting 3 Nov" --file notes.md      # or --text "…", or pipe it on stdin
+bb -p S file-write F07 --file notes.md        # replace a doc's content (the old version goes to trash)
+bb -p S set F03 description="…" tags=a,b related=N05 pinned=yes
+bb -p S file-get F03 -o draft.tex             # download the original
+```
+- Describe what you add (`--desc`): a file's description is what the next agent reads in `context`.
+- Write longer findings, plans or summaries that belong to the project as a doc rather than a long note.
+- Don't delete or overwrite the user's files unless asked; edit docs only when the task is about them.
+
 ## Experiments (side runs: reruns, ablations, adjustments)
 Each project also tracks experiments (ids `X01`, …). `show`, `set` and `note` work on them like on items.
 ```bash
@@ -128,6 +157,7 @@ only if asked, and add ideas with `--topics C05`.
 - When something needs the user's choice, set `status=decide` and lay out the options. Don't decide for them.
 - Put findings, what you changed (with file:line), and open questions in notes, not only in chat.
 - Read the project's open thoughts. Project-specific rules often live there.
+- Cite what you rely on by id (F03 p.4, N12, X02, P12 p.7), so the user can open it in brainboard.
 - Use the CLI, never edit the JSON by hand. The CLI locks the file, logs activity and bumps the revision.
 
 ## Setup (only if a command says it can't reach the board)

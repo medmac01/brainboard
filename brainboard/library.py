@@ -960,24 +960,63 @@ def _chunks(p):
     return out
 
 
+def bm25_index(chunks, key=""):
+    """chunks: iterable of (doc id, where, text) → an index for bm25()."""
+    docs = []   # (doc id, where, raw text, token counts, length)
+    df = {}
+    for did, where, body in chunks:
+        ts = _toks(body)
+        tf = {}
+        for t in ts:
+            tf[t] = tf.get(t, 0) + 1
+        for t in tf:
+            df[t] = df.get(t, 0) + 1
+        docs.append((did, where, body, tf, len(ts)))
+    avg = sum(d[4] for d in docs) / max(1, len(docs))
+    return {"key": key, "docs": docs, "df": df, "n": len(docs), "avg": avg}
+
+
+def bm25(idx, q, allowed=None):
+    """Score every chunk of the index against q. Returns ({doc id: [(score, where, text)]}, the matched terms)."""
+    qt = _toks(q)
+    if not qt:
+        raise ValueError("ask something with a few content words")
+    n, avg, df = idx["n"], idx["avg"], idx["df"]
+    # each query word also matches longer/shorter forms that share its stem (leakage ~ leak, leaked), at 0.7
+    want = {}
+    for t in set(qt):
+        want[t] = 1.0
+        if len(t) >= 6:
+            pre = t[:max(4, len(t) - 3)]
+            for w in df:
+                if w != t and w.startswith(pre):
+                    want[w] = max(want.get(w, 0), .7)
+    idf = {t: wt * math.log(1 + (n - df.get(t, 0) + .5) / (df.get(t, 0) + .5)) for t, wt in want.items()}
+    phrases = [ph.lower() for ph in re.findall(r'"([^"]+)"', q)]
+    per = {}
+    for did, where, body, tf, ln in idx["docs"]:
+        if allowed is not None and did not in allowed:
+            continue
+        s = 0.0
+        for t in idf:
+            f = tf.get(t, 0)
+            if f:
+                s += idf[t] * f * 2.2 / (f + 1.2 * (.25 + .75 * ln / avg))
+        if s and phrases:
+            low = re.sub(r"\s+", " ", body.lower())
+            s *= 1 + sum(.5 for ph in phrases if ph in low)
+        if s:
+            per.setdefault(did, []).append((s, where, body))
+    return per, set(want)
+
+
 def _index(data):
     key = version()
     if _IDX.get("key") == key and key != "0":
         return _IDX
-    docs = []   # (paper id, where, raw text, token counts, length)
-    df = {}
-    for p in data["papers"]:
-        for where, body in _chunks(p):
-            ts = _toks(body)
-            tf = {}
-            for t in ts:
-                tf[t] = tf.get(t, 0) + 1
-            for t in tf:
-                df[t] = df.get(t, 0) + 1
-            docs.append((p["id"], where, body, tf, len(ts)))
-    avg = sum(d[4] for d in docs) / max(1, len(docs))
+    idx = bm25_index((p["id"], where, body) for p in data["papers"] for where, body in _chunks(p))
     _IDX.clear()
-    _IDX.update(key=key, docs=docs, df=df, n=len(docs), avg=avg)
+    _IDX.update(idx, key=key)
     return _IDX
 
 
@@ -999,42 +1038,12 @@ def find(q, topic="", project="", k=8, passages=3):
     """Papers most relevant to a natural-language question, with their best passages (page-cited) and the topics
     they cluster in. Returns {"q", "papers": [{id, score, topics, passages: [{page, text}]}], "topics": [{id, score, papers}]}."""
     data = load()
-    qt = _toks(q)
-    if not qt:
-        raise ValueError("ask something with a few content words")
-    idx = _index(data)
-    n, avg, df = idx["n"], idx["avg"], idx["df"]
     allowed = {p["id"] for p in data["papers"] if not project or project in p.get("projects", [])}
     if topic:
         core._find(data.get("topics", []), topic.upper())
         tree = set(subtree(data, topic.upper()))
         allowed &= {p["id"] for p in data["papers"] if tree & set(p.get("topics", []))}
-    # each query word also matches longer/shorter forms that share its stem (leakage ~ leak, leaked), at 0.7
-    want = {}
-    for t in set(qt):
-        want[t] = 1.0
-        if len(t) >= 6:
-            pre = t[:max(4, len(t) - 3)]
-            for w in df:
-                if w != t and w.startswith(pre):
-                    want[w] = max(want.get(w, 0), .7)
-    idf = {t: wt * math.log(1 + (n - df.get(t, 0) + .5) / (df.get(t, 0) + .5)) for t, wt in want.items()}
-    phrases = [ph.lower() for ph in re.findall(r'"([^"]+)"', q)]
-    per = {}
-    for pid, where, body, tf, ln in idx["docs"]:
-        if pid not in allowed:
-            continue
-        s = 0.0
-        for t in idf:
-            f = tf.get(t, 0)
-            if f:
-                s += idf[t] * f * 2.2 / (f + 1.2 * (.25 + .75 * ln / avg))
-        if s and phrases:
-            low = re.sub(r"\s+", " ", body.lower())
-            s *= 1 + sum(.5 for ph in phrases if ph in low)
-        if s:
-            per.setdefault(pid, []).append((s, where, body))
-    terms = set(want)
+    per, terms = bm25(_index(data), q, allowed)
     by = {p["id"]: p for p in data["papers"]}
     ranked = []
     for pid, hits in per.items():

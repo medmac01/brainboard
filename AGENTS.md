@@ -7,6 +7,7 @@ wrapper, see `./install-skill.sh --help`). The full agent instructions are in [s
 ## Before you start
 ```bash
 python3 brainboard/cli.py projects            # pick the project; * marks the current default
+python3 brainboard/cli.py -p SLUG context     # the whole project as Markdown (files, papers, ideas included)
 python3 brainboard/cli.py -p SLUG inbox       # notes by others after your last note, per item + open thoughts
 python3 brainboard/cli.py -p SLUG next        # needs-decision, then doing, then highest-priority todo
 python3 brainboard/cli.py -p SLUG show E01    # full item incl. notes thread
@@ -18,6 +19,9 @@ Read open thoughts: project-specific rules (e.g. changelog conventions) live on 
 - Report progress honestly: `set E05 progress=50`. Progress 100 marks it done.
 - Put findings, questions and what you changed (file:line) in notes: `note E05 "…"`.
 - If it needs the person's call, set `status=decide` and lay out the options in a note. Don't decide for them.
+- Need what the project already knows? `search "question"` ranks its files, items, experiments, thoughts, papers
+  and ideas; read a file with `file-text F03 --pages 2` (or `--lines 100-160`). Add files with `file-add PATH --desc …`,
+  links with `file-add --url`, notes/plans as docs with `file-add --doc "Title" --file notes.md`.
 - New issue? `add "title" --cat "<category>" --priority P1 --issue "…"`.
 - Running a side experiment (rerun, ablation, tweak)? `exp-add "title" --problem … --setup … --where … --related E05`,
   then `set X01 status=running`, and at the end `set X01 status=done outcome=worked results="…"`.

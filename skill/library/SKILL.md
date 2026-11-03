@@ -19,6 +19,10 @@ bb find "…" --topic C06                                 # stay inside one dire
 bb find "…" -n 12 --full                                # more papers, each with its whole card
 bb topics                                               # the map, if you need to pick a scope
 ```
+If the question is about one of the user's projects (their draft, reviews, results, meeting notes), also search the
+project itself: `bb -p <slug> search "…"` ranks its files (by page or line), items, experiments, thoughts, its papers
+and ideas; `bb -p <slug> context` loads the whole project.
+
 `find` is lexical (BM25 over cards and page text), so rephrase if results look off: use the field's own words
 (e.g. "query graph", "provenance", "order embedding"), add synonyms, or split a compound question into two finds.
 For an exact phrase use `bb grep '"phrase"' --topic C06`.

@@ -24,6 +24,14 @@ Examples
   python3 brainboard/cli.py thought "Ask whether to keep the baseline"
   python3 brainboard/cli.py project-add "Thesis" --icon 🎓 --cats "Chapters,Experiments,Admin"
 
+Files and resources of a project (F ids work with show/set/note too)
+  python3 brainboard/cli.py -p thesis file-add spec.pdf notes.md --desc "…" --tags eval --related N05
+  python3 brainboard/cli.py -p thesis file-add --url https://example.org/post   # the page's text is kept
+  python3 brainboard/cli.py -p thesis file-add --doc "Meeting 3 Nov" --file notes.md   # or --text "…", or stdin
+  python3 brainboard/cli.py -p thesis files                   # list; file-text F03 --pages 2 | --lines 100-160
+  python3 brainboard/cli.py -p thesis search "what did reviewer 2 ask about the threat model?"
+  python3 brainboard/cli.py -p thesis context                 # the whole project as Markdown (--brief, --full)
+
 Paper library (shared by all projects; P ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis papers                  # list (all without -p); -q filters titles/tags
   python3 brainboard/cli.py paper-add arxiv:2401.12345 10.1145/3576915.3623100 --projects thesis
@@ -58,6 +66,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import files  # noqa: E402
 import library  # noqa: E402
 
 CONFIG = os.path.expanduser("~/.config/brainboard/config.json")
@@ -86,9 +95,9 @@ def _write_config(cfg):
 
 # ---------- backend: remote server or local files ----------
 
-def _http(path, body=None, raw=None, ctype="application/json", timeout=20, parse=True):
+def _http(path, body=None, raw=None, ctype="application/json", timeout=20, parse=True, headers=None):
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
-    req = urllib.request.Request(URL + path, data=data, headers={"Content-Type": ctype})
+    req = urllib.request.Request(URL + path, data=data, headers=dict(headers or {}, **{"Content-Type": ctype}))
     if PASSWORD:
         req.add_header("Authorization", "Basic " + base64.b64encode(f"cli:{PASSWORD}".encode()).decode())
     try:
@@ -214,6 +223,75 @@ def lib_pdf(pid):
         return fh.read()
 
 
+# ---------- project files backend ----------
+
+def _pq(slug, path):
+    return f"/api/p/{urllib.parse.quote(slug)}/{path}"
+
+
+def f_upload(slug, path, who, fields):
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    if URL:
+        q = urllib.parse.urlencode(dict({k: (",".join(v) if isinstance(v, list) else v) for k, v in fields.items()}, who=who))
+        r = _http(_pq(slug, "upload?") + q, raw=raw, ctype="application/octet-stream", timeout=300,
+                  headers={"X-Filename": urllib.parse.quote(os.path.basename(path))})
+        return r["id"], r["existed"]
+    _, fid, existed = files.add_file(slug, raw, os.path.basename(path), who, fields)
+    return fid, existed
+
+
+def f_link(slug, url, who, fields):
+    if URL:
+        r = _http(_pq(slug, "link"), dict(fields=fields, url=url, who=who), timeout=120)
+        return r["id"], r.get("warning", ""), r.get("existed", False)
+    _, fid, warn, existed = files.add_link(slug, url, who, fields)
+    return fid, warn, existed
+
+
+def f_doc(slug, title, text, who, fields, fid=""):
+    if URL:
+        return _http(_pq(slug, "doc"), dict(fields=fields, title=title, text=text, id=fid, who=who), timeout=60)["id"]
+    if fid:
+        files.write_doc(slug, fid, text, who)
+        return fid
+    return files.add_doc(slug, title, text, who, fields)[1]
+
+
+def f_refetch(slug, fid, who):
+    if URL:
+        return _http(_pq(slug, "refetch"), {"id": fid, "who": who}, timeout=120)["changed"]
+    return files.refetch(slug, fid, who)[1]
+
+
+def f_text(slug, fid, pages, lines):
+    if URL:
+        return _http(_pq(slug, f"files/{fid}/text?") + urllib.parse.urlencode({"pages": pages or "", "lines": lines or ""}))
+    return files.text(slug, fid, pages, lines)
+
+
+def f_get(slug, fid):
+    if URL:
+        return _http(_pq(slug, f"files/{fid}?download=1"), parse=False, timeout=300)
+    return files.read(slug, fid)[1]
+
+
+def f_search(slug, q, k, only, as_json):
+    if URL:
+        qs = {"q": q, "k": k, "only": only or ""}
+        if not as_json:
+            qs["format"] = "md"
+        r = _http(_pq(slug, "search?") + urllib.parse.urlencode(qs), parse=as_json, timeout=60)
+        return r if as_json else r.decode()
+    return files.search(slug, q, k, only or "") if as_json else files.search_md(slug, q, k, only or "")
+
+
+def f_context(slug, level):
+    if URL:
+        return _http(_pq(slug, f"context?level={level}"), parse=False, timeout=60).decode()
+    return files.context(slug, level)
+
+
 # ---------- project resolution ----------
 
 def _pin_file():
@@ -267,6 +345,9 @@ OUTCOME_LABEL = {"worked": "worked", "inconclusive": "inconclusive", "didnt": "d
 
 
 def line(it):
+    if it["id"].startswith("F") and "blob" in it:
+        return f"{it['id']:<4} {it['kind']:<4} {'★ ' if it.get('pinned') else ''}{it['title']}{files._size(it)}" \
+            + (f"  #{' #'.join(it['tags'])}" if it.get("tags") else "")
     if it["id"].startswith("X") and "outcome" in it:
         out = f" [{OUTCOME_LABEL[it['outcome']]}]" if it.get("outcome") else ""
         own = f" @{it['owner']}" if it.get("owner") else ""
@@ -361,11 +442,21 @@ def cmd_list(a, data):
 
 
 def cmd_show(a, data):
-    it = core._locate(data, a.id)[0]
+    it, coll = core._locate(data, a.id)
     if a.json:
         return print(json.dumps(it, indent=1, ensure_ascii=False))
     print(line(it))
+    if coll == "files":
+        for k in ("name", "url", "mime", "tags", "related", "by", "added"):
+            if it.get(k):
+                print(f"  {k:<9} {', '.join(it[k]) if isinstance(it[k], list) else it[k]}")
+        if it.get("chars"):
+            print(f"  {'text':<9} {it['chars']} characters  (file-text {it['id']}" + (" --pages 1-3)" if it.get("pages") else " --lines 1-80)"))
+        if it.get("description"):
+            print("\n  DESCRIPTION\n" + wrap(it["description"]))
     for k in ("category", "kind", "location", "sources", "tex", "tags", "related", "started", "ended"):
+        if coll == "files":
+            break
         if it.get(k):
             print(f"  {k:<9} {', '.join(it[k]) if isinstance(it[k], list) else it[k]}")
     for k in ("anchor", "issue", "fix", "problem", "setup", "results"):
@@ -424,7 +515,7 @@ def cmd_inbox(a, data):
     me, found = a.who, False
     frm = None if a.frm == "all" else set(a.frm.split(","))
     asks = lambda who: who != me and (frm is None or who in frm)
-    for it in data["items"] + data.get("experiments", []):
+    for it in data["items"] + data.get("experiments", []) + data.get("files", []):
         notes = it.get("notes", [])
         mine = [k for k, n in enumerate(notes) if n["who"] == me]
         start = mine[-1] + 1 if mine else 0
@@ -491,6 +582,103 @@ def cmd_next(a, data):
     live.sort(key=lambda i: (STATUS_ORDER[i["status"]], PRI_ORDER[i["priority"]], i["id"]))
     for it in live[: a.n]:
         print(line(it))
+
+
+# ---------- project files and resources ----------
+
+def _file_fields(a):
+    f = {}
+    for k in ("title", "desc", "tags", "related"):
+        v = getattr(a, k, None)
+        if v:
+            f["description" if k == "desc" else k] = v.replace("\\n", "\n") if k == "desc" else v
+    return f
+
+
+def cmd_files(a, data):
+    fs = data.get("files", [])
+    if a.kind:
+        fs = [f for f in fs if f["kind"] in a.kind.split(",")]
+    if a.tag:
+        fs = [f for f in fs if a.tag in f.get("tags", [])]
+    if a.q:
+        ql = a.q.lower()
+        fs = [f for f in fs if ql in " ".join([f["title"], f.get("name", ""), f.get("url", ""), f.get("description", ""), " ".join(f.get("tags", []))]).lower()]
+    if a.json:
+        return print(json.dumps(fs, indent=1, ensure_ascii=False))
+    for f in sorted(fs, key=lambda f: (not f.get("pinned"), f["id"])):
+        print(line(f))
+    if not fs:
+        print("no files" + (" match" if a.kind or a.tag or a.q else " yet; add some with file-add"))
+
+
+def cmd_file_add(a, data):
+    f = _file_fields(a)
+    if a.doc:
+        if a.file:
+            with open(os.path.expanduser(a.file), encoding="utf-8") as fh:
+                text = fh.read()
+        else:
+            text = a.text.replace("\\n", "\n") if a.text is not None else sys.stdin.read()
+        f.pop("title", None)
+        print(f"added  {f_doc(a.slug, a.doc, text, a.who, f)}  doc “{a.doc}”")
+    for url in a.url or []:
+        fid, warn, existed = f_link(a.slug, url, a.who, f)
+        print(f"{'exists' if existed else 'added '} {fid}  ← {url}" + (f"  (saved without its text: {warn})" if warn else ""))
+    for path in a.paths:
+        try:
+            fid, existed = f_upload(a.slug, os.path.expanduser(path), a.who, f)
+            print(f"{'exists' if existed else 'added '} {fid}  ← {os.path.basename(path)}")
+        except (ValueError, OSError) as e:
+            print(f"failed  {os.path.basename(path)}: {e}")
+    if not (a.doc or a.url or a.paths):
+        sys.exit("give files to upload, --url URL, or --doc TITLE (with --file, --text or stdin)")
+
+
+def cmd_file_text(a, data):
+    t = f_text(a.slug, a.id.upper(), a.pages, a.lines)
+    print(t["text"])
+    if not a.pages and t.get("pages", 0) > 3:
+        print(f"\n[{t['pages']} pages; use --pages to read part of it]", file=sys.stderr)
+
+
+def cmd_file_get(a, data):
+    f = core._find(data.get("files", []), a.id.upper())
+    raw = f_get(a.slug, f["id"])
+    out = a.out or f.get("name") or f"{f['id']}.{f['blob'].split('.')[-1]}"
+    with open(out, "wb") as fh:
+        fh.write(raw)
+    print(f"wrote {out} ({len(raw) // 1024} KB)")
+
+
+def cmd_file_write(a, data):
+    if a.file:
+        with open(os.path.expanduser(a.file), encoding="utf-8") as fh:
+            text = fh.read()
+    else:
+        text = a.text.replace("\\n", "\n") if a.text is not None else sys.stdin.read()
+    f_doc(a.slug, "", text, a.who, {}, a.id.upper())
+    print(f"wrote {a.id.upper()} ({len(text)} characters; the old version is in trash/)")
+
+
+def cmd_file_refetch(a, data):
+    print(f"{a.id.upper()}: " + ("updated" if f_refetch(a.slug, a.id.upper(), a.who) else "unchanged"))
+
+
+def cmd_file_delete(a, data):
+    apply_op(a.slug, {"op": "delete", "id": a.id.upper()}, a.who)
+    print(f"deleted {a.id.upper()} (its content is kept in trash/)")
+
+
+def cmd_search(a, data):
+    r = f_search(a.slug, a.question, a.n, a.only, a.json)
+    if a.json:
+        return print(json.dumps(r, indent=1, ensure_ascii=False))
+    sys.stdout.write(r)
+
+
+def cmd_context(a, data):
+    sys.stdout.write(f_context(a.slug, "brief" if a.brief else "full" if a.full else "normal"))
 
 
 # ---------- paper library (no project needed) ----------
@@ -872,6 +1060,27 @@ def main():
     p.add_argument("--problem", help="question / why"); p.add_argument("--setup", help="what is run, config, command")
     p.add_argument("--where", help="host, path, job id"); p.add_argument("--related", help="item ids, comma-separated")
     p.add_argument("--owner")
+    p = sub.add_parser("files", help="list the project's files and resources (show/set/note take F ids too)")
+    p.add_argument("--kind", help="file,link,doc"); p.add_argument("--tag"); p.add_argument("-q", help="filter titles, names, descriptions")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("file-add", help="add files (paths), --url links, or a --doc (Markdown) to the project")
+    p.add_argument("paths", nargs="*"); p.add_argument("--url", nargs="+", help="web pages or PDFs; their text is fetched")
+    p.add_argument("--doc", metavar="TITLE", help="a new Markdown doc, from --file, --text or stdin")
+    p.add_argument("--file", help="with --doc: read the content from this file"); p.add_argument("--text", help="with --doc: the content")
+    p.add_argument("--title"); p.add_argument("--desc", help="what it is and why it matters (Markdown)")
+    p.add_argument("--tags"); p.add_argument("--related", help="item/experiment ids, comma-separated")
+    p = sub.add_parser("file-text", help="a file's extracted text (pages for PDFs/slides, --lines numbers lines)")
+    p.add_argument("id"); p.add_argument("--pages", help="e.g. 1-3,7"); p.add_argument("--lines", help="e.g. 100-160 (or 1- for all, numbered)")
+    p = sub.add_parser("file-get", help="download a file"); p.add_argument("id"); p.add_argument("-o", "--out")
+    p = sub.add_parser("file-write", help="replace a doc's content (--file, --text or stdin)")
+    p.add_argument("id"); p.add_argument("--file"); p.add_argument("--text")
+    p = sub.add_parser("file-refetch", help="fetch a link again"); p.add_argument("id")
+    p = sub.add_parser("file-delete"); p.add_argument("id")
+    p = sub.add_parser("search", help="search the whole project: files, items, experiments, thoughts, its papers and ideas")
+    p.add_argument("question"); p.add_argument("-n", type=int, default=10, help="how many results (default 10)")
+    p.add_argument("--only", help="files,items,experiments,thoughts,papers,ideas"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("context", help="the whole project as Markdown, to start from (--brief: one line each; --full: docs and cards too)")
+    p.add_argument("--brief", action="store_true"); p.add_argument("--full", action="store_true")
     p = sub.add_parser("papers", help="list the paper library")
     p.add_argument("-q", help="filter titles, authors, tags, venue"); p.add_argument("--tag")
     p.add_argument("--reading", help="to-read,skimmed,read,key"); p.add_argument("--json", action="store_true")
