@@ -23,7 +23,8 @@ API
   POST /api/projects                 {"op":"create","fields":{…}} | {"op":"delete","slug":…}
   GET  /api/version                  index version (changes when any project changes)
   GET  /api/p/<slug>/state|version   one project
-  POST /api/p/<slug>/op              one operation (see core.apply_op; F ids: update, note, delete)
+  POST /api/p/<slug>/op              one operation (see core.apply_op; F ids: update, note, delete;
+                                     map nodes: {"op":"add","coll":"nodes","fields":{title,kind,parent…}}, M ids)
   POST /api/p/<slug>/upload          raw file body (X-Filename header; ?title=&description=&tags=&related=) → a project file
   POST /api/p/<slug>/link            {"url", "fields"} a web resource; its page or PDF is fetched and its text kept
   POST /api/p/<slug>/doc             {"title", "text", "fields"} a new Markdown doc, or {"id": "F03", "text"} to replace one

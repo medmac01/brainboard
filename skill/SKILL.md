@@ -22,7 +22,7 @@ request and nothing pins one, ask the user which project — don't guess.
 
 ## Load the project first
 ```bash
-bb -p <slug> context                 # the whole project as Markdown: open thoughts, decisions, open work, experiments,
+bb -p <slug> context                 # the whole project as Markdown: open thoughts, the research map, open work, experiments,
                                      #   files and resources, tagged papers (tl;drs), ideas, recent activity
 bb -p <slug> context --brief         # one line per record; --full adds docs, small text files and paper cards
 bb -p <slug> search "what did reviewer 2 ask about the threat model?"   # everything ranked, with cited passages
@@ -79,7 +79,30 @@ bb -p S set X03 status=done outcome=worked results="F1 .41 → .44 (3 seeds)"
 ```
 Experiment statuses: `planned running done failed dropped`. Outcome: `worked inconclusive didnt` (or empty).
 Log an experiment when you start a run, and fill in `results` (with the real numbers) when it finishes.
-Link it to the items it informs with `related`.
+Link it to the items it informs with `related`, and hang it on the research map under the question it answers
+(`--parent M02`, or `set X03 parent=M02`).
+
+## Research map (the project as a mind map)
+The Map tab shows the project as a tree: research questions and goals at the top, the hypotheses, experiments and
+tasks that pursue them, the insights they produced, and the directions those open up. Map nodes have ids `M01`, …
+(kinds `question hypothesis insight direction goal note`, statuses `open active done dropped`). Any record can sit
+on the map: set its `parent` (a node, experiment, item, file or thought). Experiments always show; unplaced ones
+wait in an "Unsorted" group. `show`, `set` and `note` take M ids; `related` draws dashed cross-links.
+```bash
+bb -p S map                                   # the tree with progress per branch (--open hides finished leaves)
+bb -p S node-add "RQ1: Does X hold under Y?" --kind question --body "what would count as an answer"
+bb -p S exp-add "Ablate the replay buffer" --parent M01      # or: set X03 parent=M01
+bb -p S node-add "Gain vanishes past 10k events" --kind insight --parent X03 --body "numbers, runs, confidence"
+bb -p S node-add "Windowed replay" --kind direction --parent M05
+bb -p S set M01 status=done                   # question answered (active = being investigated)
+bb -p S set N12 parent=M01                    # put a task on the map; parent= takes it off
+```
+- When an experiment finishes, add what it found as an `insight` under it, and what it opens up as a `direction`
+  under the insight. This is what lets the user see at a glance where the project stands.
+- Keep titles short and specific (they're card titles); put the detail in `--body`.
+- Asked to "build the map": read `context`, propose the questions/goals first (in a note or thought if unsure),
+  then place experiments and the tasks that matter under them. Don't place every item. Leave admin and polish
+  tasks off the map.
 
 ## Paper library (shared by all projects, no `-p` needed)
 Papers (`P012`) live in one library; each can be tagged to projects. `show`, `set` and `note` take P ids.
@@ -157,7 +180,7 @@ only if asked, and add ideas with `--topics C05`.
 - When something needs the user's choice, set `status=decide` and lay out the options. Don't decide for them.
 - Put findings, what you changed (with file:line), and open questions in notes, not only in chat.
 - Read the project's open thoughts. Project-specific rules often live there.
-- Cite what you rely on by id (F03 p.4, N12, X02, P12 p.7), so the user can open it in brainboard.
+- Cite what you rely on by id (F03 p.4, N12, X02, M04, P12 p.7), so the user can open it in brainboard.
 - Use the CLI, never edit the JSON by hand. The CLI locks the file, logs activity and bumps the revision.
 
 ## Setup (only if a command says it can't reach the board)

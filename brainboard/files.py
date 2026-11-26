@@ -339,8 +339,8 @@ def text(slug, fid, pages="", lines=""):
 
 # ---------- searching a whole project ----------
 
-TYPES = {"N": "item", "X": "experiment", "T": "thought", "F": "file", "P": "paper", "I": "idea"}
-ONLY = {"items": "N", "experiments": "X", "thoughts": "T", "files": "F", "papers": "P", "ideas": "I"}
+TYPES = {"N": "item", "E": "item", "X": "experiment", "M": "map node", "T": "thought", "F": "file", "P": "paper", "I": "idea"}
+ONLY = {"items": "N", "experiments": "X", "map": "M", "thoughts": "T", "files": "F", "papers": "P", "ideas": "I"}
 
 
 def _notes(r):
@@ -375,6 +375,8 @@ def _project_chunks(slug, data, lib):
     for x in data.get("experiments", []):
         yield x["id"], "meta", " ".join([x.get("problem", ""), x.get("results", ""), x.get("setup", ""), x.get("location", ""),
                                          " ".join(x.get("tags", [])), _notes(x), x["title"]])
+    for n in data.get("nodes", []):
+        yield n["id"], "meta", " ".join([n.get("body", ""), " ".join(n.get("tags", [])), _notes(n), n["title"], n["kind"]])
     for t in data.get("thoughts", []):
         yield t["id"], "meta", t["text"]
     for f in data.get("files", []):
@@ -458,6 +460,8 @@ def _label(slug, data, lib, rid):
         return rid
     if coll == "files":
         return f"{r['kind']} · {r['title']}" + _size(r)
+    if coll == "nodes":
+        return f"{r['kind']} [{r['status']}] {r['title']}" + (f" (under {r['parent']})" if r.get("parent") else "")
     if coll == "experiments":
         return f"experiment [{r['status']}{', ' + r['outcome'] if r.get('outcome') else ''}] {r['title']}"
     return f"item [{r['priority']} {r['status']} {r.get('progress', 0)}%] {r['title']}"
@@ -526,6 +530,7 @@ def context(slug, level="normal"):
             n = it["notes"][-1]
             body.append(f"  last note ({n['who']}, {n['at'][:10]}): " + _cap(n["text"], 600).replace("\n", "\n  "))
         return "\n".join(body)
+    out += map_md(data, brief)
     order = {"decide": 0, "doing": 1, "blocked": 2, "todo": 3}
     live = sorted((i for i in data["items"] if i["status"] in order), key=lambda i: (order[i["status"]], i["priority"], i["id"]))
     for label, sts in (("Waiting on the user's decision", ("decide",)), ("In progress and blocked", ("doing", "blocked")), ("To do", ("todo",))):
@@ -588,6 +593,37 @@ def context(slug, level="normal"):
         out += [f"- {a['at'][:16]} {a['who']}: {a['text']}" + (f" ({a['item']})" if a.get("item") else "") for a in act]
     out.append(f"\nSearch it all: `bb -p {slug} search \"…\"` · details: `bb -p {slug} show ID` · whole library: `bb find \"…\"`.")
     return "\n".join(out) + "\n"
+
+
+def map_md(data, brief=False):
+    """The research map as a nested list (questions, hypotheses, experiments, insights, directions); [] when empty."""
+    if not data.get("nodes") and not any(r.get("parent") for r in core._all_records(data)):
+        return []
+    kids = core.map_tree(data)
+    pr = core.map_progress(kids)
+    out = ["\n## Research map (what is asked, tried, learned and opened up; `bb map` · nodes are M ids)"
+           + (f"\n{pr}% of the mapped work is done." if pr is not None else "")]
+
+    def tag(r):
+        k = core.kind_of(r)
+        st = r.get("status", "")
+        if k == "experiment":
+            return f"experiment {st}" + (f", {r['outcome']}" if r.get("outcome") else "")
+        if k == "item":
+            return f"item {st} {r.get('progress', 0)}%"
+        if k in ("thought", "file"):
+            return k
+        return k if st == "open" or k in ("insight", "note") else f"{k}, {st}"
+
+    def walk(pid, depth):
+        for r in kids.get(pid, []):
+            title = r.get("title") or library._first_line(r.get("text", ""))
+            out.append(f"{'  ' * depth}- {r['id']} [{tag(r)}] {title}")
+            if not brief and r.get("body"):
+                out.append(f"{'  ' * depth}  " + _cap(library._first_line(r["body"]), 300))
+            walk(r["id"], depth + 1)
+    walk("", 0)
+    return out
 
 
 def _cap(s, n):

@@ -526,6 +526,86 @@ body.in-project .proj-only{display:flex}
   .hero,.phero{flex-wrap:wrap}
   .wrow .pn,.wrow .chip{display:none}
 }
+
+/* research map */
+:root{--k-goal:var(--accent);--k-question:#6d4fd6;--k-hypothesis:#b7791f;--k-experiment:#0e8f87;--k-insight:#2f8a57;--k-direction:#d0602b;--k-item:#56657d;--k-note:#8a867e;--k-thought:#a3389d;--k-file:#8a867e;--k-group:#8a867e}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--k-question:#a58cf0;--k-hypothesis:#e2a94b;--k-experiment:#3cc2b8;--k-insight:#5cc48a;--k-direction:#f08a5a;--k-item:#9aa8bf;--k-note:#9b978e;--k-thought:#d377cb;--k-file:#9b978e;--k-group:#86837b}}
+:root[data-theme="dark"]{--k-question:#a58cf0;--k-hypothesis:#e2a94b;--k-experiment:#3cc2b8;--k-insight:#5cc48a;--k-direction:#f08a5a;--k-item:#9aa8bf;--k-note:#9b978e;--k-thought:#d377cb;--k-file:#9b978e;--k-group:#86837b}
+.mapbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.mapbar .mstat{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 11px 4px 9px;font-size:12.5px;color:var(--ink2);cursor:pointer;user-select:none}
+.mapbar .mstat b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.mapbar .mstat .ic{color:var(--kc)}
+.mapbar .mstat:hover{border-color:var(--line2)}
+.mapbar .mstat.on{border-color:var(--kc);background:color-mix(in srgb,var(--kc) 10%,var(--panel));color:var(--ink)}
+.mapbar .mstat.zero{opacity:.55}
+.mapbar .searchbox{flex:0 1 220px;min-width:150px}
+.mapbar .search{padding-top:5px;padding-bottom:5px;font-size:13px}
+.mapbar label.tog{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--ink2);cursor:pointer}
+.mapvp{position:relative;height:max(480px,calc(100vh - 250px));overflow:hidden;cursor:grab;touch-action:none;
+  background-color:var(--panel);background-image:radial-gradient(circle,var(--line) 1px,transparent 1.2px);background-size:22px 22px}
+.mapvp.panning{cursor:grabbing}
+.mapcv{position:absolute;left:0;top:0;transform-origin:0 0}
+.mapcv>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.mapcv .edge{fill:none;stroke-linecap:round}
+.mapcv .xlink{fill:none;stroke:var(--ink3);stroke-width:1.3;stroke-dasharray:4 4;opacity:.55}
+.mapcv.nolinks .xlink{display:none}
+.mapcv .xlink.hot{display:inline;stroke:var(--accent);stroke-width:1.9;opacity:.95}
+.mnode{position:absolute;width:224px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--kc);border-radius:10px;padding:7px 10px 8px;
+  box-shadow:var(--shadow);cursor:pointer;user-select:none;transition:box-shadow .15s,opacity .2s,outline-color .15s;outline:2px solid transparent;outline-offset:2px}
+.mnode:hover{box-shadow:var(--shadow-lg);z-index:2}
+.mnode .mh{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--kc);height:16px;white-space:nowrap}
+.mnode .mh .ic{width:13px;height:13px}
+.mnode .mh .rid{min-width:0;font-size:10.5px;letter-spacing:0;text-transform:none;font-weight:600}
+.mnode .mh .mst{margin-left:auto;display:inline-flex;align-items:center;gap:3px;min-width:0;overflow:hidden;color:var(--ink3);font-weight:600;letter-spacing:0;text-transform:none;font-size:11px}
+.mnode .mh .mst .ic{width:12px;height:12px}
+.mnode .mt{font-size:13px;line-height:18px;margin-top:2px;font-weight:550;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.mnode .mbar{height:4px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}
+.mnode .mbar i{display:block;height:100%;background:var(--kc);border-radius:9px}
+.mnode.fin{opacity:.72}.mnode.fin .mt{color:var(--ink2)}
+.mnode.drop .mt{text-decoration:line-through;color:var(--ink3)}
+.mnode.msel{outline-color:var(--kc)}
+.mnode.dim{opacity:.22}
+.mnode.hit{box-shadow:0 0 0 3px color-mix(in srgb,var(--kc) 35%,transparent),var(--shadow-lg)}
+.mnode.group{border-style:dashed;border-left-style:dashed;background:var(--panel2);box-shadow:none}
+.mnode.group .mt{color:var(--ink2);font-weight:500;font-size:12.5px}
+.mnode.dragging{opacity:.35}
+.mnode.target{outline-color:var(--accent);outline-style:dashed;box-shadow:var(--shadow-lg)}
+.mnode.live .mh .mst{color:var(--doing)}
+.mnode.live .mh .mst::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--doing);animation:mpulse 1.6s infinite}
+@keyframes mpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--doing) 50%,transparent)}100%{box-shadow:0 0 0 7px transparent}}
+.mroot{position:absolute;width:260px;background:var(--panel);border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:16px;padding:12px 14px;
+  box-shadow:var(--shadow-lg);display:flex;gap:11px;align-items:center;user-select:none}
+.mroot .t{font-weight:700;font-size:14.5px;line-height:1.3;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mroot .s{font-size:11.5px;color:var(--ink3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mroot.target{outline:2px dashed var(--accent);outline-offset:3px}
+.mknob{position:absolute;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:1px solid var(--line2);background:var(--panel);color:var(--ink2);
+  display:grid;place-items:center;padding:0;font-size:10.5px;font-weight:700;box-shadow:var(--shadow);opacity:0;transition:opacity .12s}
+.mknob .ic{width:12px;height:12px}
+.mknob.r{right:-12px}.mknob.l{left:-12px}
+.mknob.cnt{opacity:1;color:var(--kc);border-color:var(--kc);min-width:22px;width:auto;padding:0 6px;border-radius:999px}
+.mnode:hover .mknob,.mroot:hover .mknob,.mnode.msel .mknob{opacity:1}
+.mknob:hover{color:var(--accent);border-color:var(--accent)}
+.mnode .mknob.add{top:auto;bottom:-11px;margin:0;left:50%;margin-left:-11px}
+.mctl{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:3}
+.mlegend{position:absolute;left:12px;bottom:12px;display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--ink3);background:color-mix(in srgb,var(--panel) 88%,transparent);
+  border:1px solid var(--line);border-radius:10px;padding:5px 10px;z-index:3;max-width:calc(100% - 160px)}
+.mlegend span{display:inline-flex;align-items:center;gap:4px}.mlegend .ic{color:var(--kc);width:12px;height:12px}
+.mhint{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:12.5px;color:var(--ink3);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;z-index:3;pointer-events:none;white-space:nowrap}
+.mghost{position:fixed;z-index:60;pointer-events:none;opacity:.9;transform:rotate(-2deg);box-shadow:var(--shadow-lg)}
+.madd{position:absolute;z-index:5;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);padding:10px;cursor:default;display:none}
+.madd.on{display:block}
+.madd .under{font-size:12px;color:var(--ink3);margin:0 2px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.madd .kinds{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.madd .kinds button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:2px 9px 2px 7px;font-size:12px;display:inline-flex;gap:5px;align-items:center;color:var(--ink2)}
+.madd .kinds button .ic{color:var(--kc);width:12px;height:12px}
+.madd .kinds button.on{border-color:var(--kc);color:var(--ink);font-weight:650;background:color-mix(in srgb,var(--kc) 10%,var(--panel))}
+.madd .foot{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.madd .foot .sel{flex:1;min-width:0;font-size:12.5px;padding:4px 8px}
+.kidrow{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}
+.kidrow:hover{background:var(--panel2)}
+.kidrow .ic{color:var(--kc)}
+.kidrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.mlegend{display:none}.mapvp{height:calc(100vh - 230px)}}
 </style>
 </head>
 <body>
@@ -584,6 +664,12 @@ body.in-project .proj-only{display:flex}
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5"/><path d="M8 7h7M8 11h5"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14a1 1 0 0 1 1 1v11l-6 6H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 21v-5a1 1 0 0 1 1-1h5M8 8h8M8 12h5"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-logo" viewBox="0 0 24 24"><rect x="4" y="5" width="4" height="14" rx="1.6" fill="#fff" stroke="none"/><rect x="10" y="5" width="4" height="9" rx="1.6" fill="#fff" stroke="none" opacity=".82"/><rect x="16" y="5" width="4" height="5" rx="1.6" fill="#fff" stroke="none" opacity=".62"/></symbol>
 </svg>
 
@@ -607,6 +693,7 @@ body.in-project .proj-only{display:flex}
     </div>
     <nav id="nav" class="proj-only">
       <button data-tab="focus"><svg class="ic"><use href="#i-sun"/></svg>Today</button>
+      <button data-tab="map"><svg class="ic"><use href="#i-map"/></svg>Map <span class="n" id="nMap"></span></button>
       <button data-tab="items"><svg class="ic"><use href="#i-list"/></svg>Items <span class="n" id="nItems"></span></button>
       <button data-tab="board"><svg class="ic"><use href="#i-kanban"/></svg>Board</button>
       <button data-tab="experiments"><svg class="ic"><use href="#i-flask"/></svg>Experiments <span class="n" id="nExps"></span></button>
@@ -678,6 +765,7 @@ body.in-project .proj-only{display:flex}
       <p>brainboard holds your <b>projects</b>. Each project has its own items, decisions, thoughts and activity, stored as one JSON file on the server. This page, Claude, Codex and any other agent read and write the same files, so the board is the shared interface between you and them. Changes from anyone show up here within ~2 seconds.</p>
       <p><b>Statuses.</b> <span class="chip st"><svg class="ic"><use href="#i-todo"/></svg>To do</span> → <span class="chip st"><svg class="ic"><use href="#i-doing"/></svg>Doing</span> → <span class="chip st"><svg class="ic"><use href="#i-done"/></svg>Done</span>. Use <span class="chip st"><svg class="ic"><use href="#i-decide"/></svg>Needs decision</span> when something is waiting on <i>you</i> to choose, <span class="chip st"><svg class="ic"><use href="#i-blocked"/></svg>Blocked</span> when it's waiting on something else, and <span class="chip st"><svg class="ic"><use href="#i-skip"/></svg>Won't fix</span> to drop it (dropped items don't count against your %).</p>
       <p><b>Experiments.</b> Each project also has an Experiments tab for side runs (reruns, ablations, quick adjustments): the question, the setup, where it runs, the results and an outcome (<span class="chip out" style="color:var(--done)">Worked</span> <span class="chip out" style="color:var(--p2)">Inconclusive</span> <span class="chip out" style="color:var(--p1)">Didn't work</span>). Link an experiment to the items it informs, and it shows up on those items too. Experiments don't count toward the % ring.</p>
+      <p><b>Map.</b> Each project's Map tab is a mind map of the research: the questions and goals at the top, the hypotheses, experiments and tasks that pursue them, what they found (<i>insights</i>) and what that opens up (<i>directions</i>). The strip above it counts what's open (questions, running experiments, open directions; click one to highlight them), and every branch shows how much of the work under it is done. Hover a card and press <b>+</b> to add below it (Tab cycles the kind; Enter adds and keeps the box open for the next one); drag a card onto another to move it there; click to open it. Every experiment is on the map, the unplaced ones in an <i>Unsorted</i> group; tasks, files and thoughts join when you place them (“On the map” in their panel). Scroll to pan, pinch or ⌘-scroll to zoom, <b>f</b> fits everything. Agents work on it with <code>bb map</code> and <code>bb node-add</code>.</p>
       <p><b>Files.</b> Each project has a Files tab for everything that isn't a paper: drafts, specs, slides, data notes, code, links (the page's text is saved too) and docs you write right there (meeting notes, plans). Text is extracted so agents can read it (<code>bb file-text F03</code>) and search it together with the project's items, experiments, thoughts, papers and ideas: type a question in the Files tab and press Enter, or ask an agent (<code>bb search</code>). <i>Copy project context</i> puts the whole project, as Markdown, on your clipboard for any chat; agents get the same with <code>bb context</code>.</p>
       <p><b>Library.</b> The <svg class="ic sm"><use href="#i-book"/></svg> button opens the paper library, shared by all projects. Add papers by arXiv id, DOI or link, or drop PDFs on the page; details are looked up and the text is extracted so agents can read and search it (<code>bb paper-text</code>, <code>bb grep</code>). Each paper keeps your reading status, your own summary, a <i>card</i> written by an agent after reading it, and a notes thread. Tag a paper to projects and it shows in that project's Papers tab.</p>
       <p><b>Ideas.</b> The library's Ideas tab is a board of research ideas: each has a pitch, open questions and the papers it builds on, and moves from <i>raw</i> to <i>promising</i> to <i>pursuing</i> (or gets parked or dropped; drag cards between columns). Agents add ideas with <code>bb idea-add</code> when you ask them to brainstorm from your papers. When an idea is ready, turn it into an item or experiment in a project from its panel; the two stay linked.</p>
@@ -703,6 +791,8 @@ bb -p SLUG set E03 status=doing progress=40
 bb -p SLUG note E03 "Changed …"
 bb -p SLUG exp-add "Rerun with seed 7" --where host:~/runs --related E03
 bb -p SLUG set X01 status=done outcome=worked results="…"
+bb -p SLUG map                    # the research map: questions → experiments → insights → directions
+bb -p SLUG node-add "What it found" --kind insight --parent X01
 echo SLUG > .brainboard           # pin a repo to a project</pre>
     </div>
   </section>
@@ -738,6 +828,20 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
           <div class="card bars"><h2><svg class="ic sm"><use href="#i-flag"/></svg>By priority</h2><div id="priBars"></div></div>
           <div class="card bars"><h2><svg class="ic sm"><use href="#i-user"/></svg>By owner</h2><div id="ownerBars"></div></div>
         </div>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-map">
+      <div class="mapbar" id="mapBar"><span id="mapRing"></span><span id="mapStats" style="display:contents"></span><span class="spacer"></span>
+        <div class="searchbox"><svg class="ic"><use href="#i-search"/></svg><input class="search" id="mq" placeholder="Find on the map…"></div>
+        <label class="tog" title="Hide finished leaves: done tasks, ended experiments, answered questions with nothing open below"><input type="checkbox" id="mOpen"> hide finished</label>
+        <label class="tog" title="Show every 'related' cross-link (dashed). When off, hover a card to see just its links"><input type="checkbox" id="mLinks"> related links</label>
+        <button class="btn small primary" id="mNewQ" title="Add at the top of the map (or hover any node and press +)"><svg class="ic sm"><use href="#i-plus"/></svg>Question</button></div>
+      <div class="card mapvp" id="mapVp">
+        <div class="mapcv" id="mapCv"></div>
+        <div class="madd" id="mapAdd"></div>
+        <div class="mlegend" id="mapLegend"></div>
+        <div class="mctl"><button class="iconbtn" data-mz="-1" title="Zoom out"><svg class="ic"><use href="#i-minus"/></svg></button><button class="iconbtn" data-mz="1" title="Zoom in"><svg class="ic"><use href="#i-plus"/></svg></button><button class="iconbtn" data-mz="0" title="Fit the whole map (f)"><svg class="ic"><use href="#i-fit"/></svg></button></div>
       </div>
     </section>
 
@@ -859,7 +963,7 @@ const TEMPLATES = {
   software:{label:"Software",cats:["Inbox","Features","Bugs","Infra","Docs"]},
   personal:{label:"Personal",cats:["Inbox","Health","Errands","Learning","Admin"]},
 };
-const TABS = ["focus","items","board","experiments","files","papers","thoughts","activity","settings"];
+const TABS = ["focus","map","items","board","experiments","files","papers","thoughts","activity","settings"];
 const ME = "me";
 let P = [], pVersion = null;          // project list (home)
 let cur = null, S = null, version = null, openId = null, pendingRefresh = false, view = "home";
@@ -1006,6 +1110,7 @@ async function route(){
   ui.tab[cur]=tab; persist();
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   document.querySelectorAll("#view-project .tab").forEach(s=>s.classList.toggle("on",s.id==="tab-"+tab));
+  $("#phero").style.display=tab==="map"?"none":"";
   renderAll();
   if(r.item && findRec(r.item)) openDrawer(r.item,false);
   else if(switching) window.scrollTo({top:0});
@@ -1043,7 +1148,7 @@ function renderHome(){
     const s=p.stats, c=s.counts;
     return `<a class="card pcard ${p.archived?"archived":""}" href="#/${encodeURIComponent(p.slug)}" style="--pc:${esc(p.color)}">
       <div class="top">${ptile(p,"lg")}<div style="flex:1;min-width:0"><h3>${esc(p.title)}</h3>${p.description?`<p class="desc">${esc(p.description)}</p>`:`<p class="desc">${esc(p.slug)}</p>`}</div>${ring(s.percent,44,5,"var(--pc)")}</div>
-      <div class="stats"><span>${ic("todo","sm")}<b>${pOpen(p)}</b> open</span>${c.decide?`<span style="color:var(--decide)">${ic("decide","sm")}<b>${c.decide}</b> to decide</span>`:""}${c.doing?`<span style="color:var(--doing)">${ic("doing","sm")}<b>${c.doing}</b> doing</span>`:""}${s.experiments&&s.experiments.running?`<span style="color:var(--doing)">${ic("flask","sm")}<b>${s.experiments.running}</b> running</span>`:""}${s.open_thoughts?`<span>${ic("bulb","sm")}<b>${s.open_thoughts}</b></span>`:""}${p.archived?`<span>${ic("archive","sm")}archived</span>`:""}</div>
+      <div class="stats"><span>${ic("todo","sm")}<b>${pOpen(p)}</b> open</span>${c.decide?`<span style="color:var(--decide)">${ic("decide","sm")}<b>${c.decide}</b> to decide</span>`:""}${c.doing?`<span style="color:var(--doing)">${ic("doing","sm")}<b>${c.doing}</b> doing</span>`:""}${s.experiments&&s.experiments.running?`<span style="color:var(--doing)">${ic("flask","sm")}<b>${s.experiments.running}</b> running</span>`:""}${s.map&&s.map.question?`<span style="color:var(--k-question)" title="Open research questions on the map">${ic("help","sm")}<b>${s.map.question}</b></span>`:""}${s.open_thoughts?`<span>${ic("bulb","sm")}<b>${s.open_thoughts}</b></span>`:""}${p.archived?`<span>${ic("archive","sm")}archived</span>`:""}</div>
       <div class="track"><i style="width:${s.percent}%"></i></div>
       <div class="foot">${ic("clock","sm")}updated ${ago(p.updated)} by ${esc(p.updated_by||"?")}<span style="margin-left:auto">${c.done}/${s.total} done</span></div></a>`}).join("")
     +`<button class="card pcard new" data-newproj>${ic("plus","xl")}New project</button>`;
@@ -1076,7 +1181,9 @@ function render(){
   $("#nExps").textContent=runX?runX+" running":""; $("#nExps").style.display=runX?"":"none";
   $("#nFiles").textContent=pfiles().length||""; $("#nFiles").style.display=pfiles().length?"":"none";
   const t=curTab();
-  if(t==="focus") renderFocus(); if(t==="items") renderItems(); if(t==="board") renderBoard();
+  const nm=nodes().filter(n=>!finished(n)&&n.kind!=="insight"&&n.kind!=="note").length;
+  $("#nMap").textContent=nm?nm+" open":""; $("#nMap").style.display=nm?"":"none";
+  if(t==="focus") renderFocus(); if(t==="map") renderMap(); if(t==="items") renderItems(); if(t==="board") renderBoard();
   if(t==="experiments") renderExps(); if(t==="files") renderFiles(); if(t==="papers") renderProjPapers(); if(t==="thoughts") renderThoughts(); if(t==="activity") renderActivity(); if(t==="settings") renderSettings();
   if(openId) openKind!=="rec"?renderLibDrawer():renderDrawer(openId);
   if(!LB && !render.libLoading){ render.libLoading=true; loadLib().then(()=>{ if(view==="project"&&S) render() }).catch(()=>{}) }
@@ -1215,6 +1322,346 @@ $("#fXst").onclick=e=>{const b=e.target.closest("button");if(!b)return;ui.xst=b.
 $("#addExp").onclick=async()=>{const t=prompt("What's the experiment? (short title)");if(!t)return;
   await api({op:"add",coll:"experiments",fields:{title:t,status:ui.xst==="running"?"running":"planned"}});openDrawer(exps()[exps().length-1].id)};
 
+/* ---------- research map: a mind map of the project (questions → experiments → insights → directions) ---------- */
+const KIND = {
+  goal:{label:"Goal",i:"target",st:["Not started","In progress","Reached","Dropped"]},
+  question:{label:"Question",i:"help",st:["Open","Investigating","Answered","Dropped"]},
+  hypothesis:{label:"Hypothesis",i:"spark",st:["Untested","Testing","Settled","Dropped"]},
+  insight:{label:"Insight",i:"gem",st:["New","Checking","Confirmed","Retracted"]},
+  direction:{label:"Direction",i:"compass",st:["Open","Pursuing","Done","Parked"]},
+  note:{label:"Note",i:"note",st:["Open","Active","Done","Dropped"]},
+  experiment:{label:"Experiment",i:"flask"}, item:{label:"Task",i:"todo"}, thought:{label:"Thought",i:"bulb"},
+  file:{label:"File",i:"file"}, group:{label:"Unsorted",i:"inbox"}
+};
+const NODE_KINDS = ["question","hypothesis","insight","direction","goal","note"];
+const ADD_KINDS = ["question","hypothesis","experiment","item","insight","direction","note","goal"];
+const NST = ["open","active","done","dropped"];
+const NEXT_KIND = {"":"question",goal:"question",question:"experiment",hypothesis:"experiment",experiment:"insight",item:"insight",
+  insight:"direction",direction:"question",note:"note",thought:"question",file:"insight"};
+const BODY_PH = {question:"What exactly is asked, why it matters, what would count as an answer…",
+  hypothesis:"The claim, and what result would support or refute it…", insight:"What was found, the evidence (numbers, runs), how sure we are…",
+  direction:"What this opens up, why it looks promising, the first step…", goal:"What done looks like…", note:"Anything worth keeping here…"};
+const MW=224, GX=58, GY=14, RW=260, RH=78;
+const nodes = () => S.nodes||[];
+const kindOf = r => r.id==="_U"?"group":r.id[0]==="M"?r.kind:r.id[0]==="X"?"experiment":r.id[0]==="F"?"file":r.id[0]==="T"?"thought":"item";
+const recTitle = r => r.title || firstLine(r.text||"");
+const allRecs = () => [...nodes(),...S.items,...exps(),...pfiles(),...(S.thoughts||[])];
+const nstLabel = r => (KIND[r.kind]&&KIND[r.kind].st)?KIND[r.kind].st[NST.indexOf(r.status)]:r.status;
+function finished(r){ const k=kindOf(r);
+  if(k==="thought") return !!r.done; if(k==="item") return ["done","skip"].includes(r.status);
+  if(k==="experiment") return ["done","failed","dropped"].includes(r.status); if(k==="file"||k==="group") return false;
+  return ["done","dropped"].includes(r.status) }
+function work(r){ const k=kindOf(r);   // mirrors core._work: how finished a piece of work is, or null
+  if(k==="item") return r.status==="skip"?null:pct(r);
+  if(k==="experiment") return r.status==="dropped"?null:({planned:0,running:50}[r.status]??100);
+  if(["question","hypothesis","direction","goal"].includes(k)) return r.status==="dropped"?null:{open:0,active:50,done:100}[r.status];
+  return null }
+function mapTree(){
+  const recs=allRecs().filter(r=>r.id[0]==="M"||r.id[0]==="X"||r.parent);
+  const ids=new Set(recs.map(r=>r.id)), kids={};
+  for(const r of recs){ let p=ids.has(r.parent)?r.parent:""; if(!p&&kindOf(r)==="experiment") p="_U"; (kids[p]=kids[p]||[]).push(r) }
+  const order=["goal","question","hypothesis","experiment","item","insight","direction","note","file","thought"];
+  const when=r=>r.created||r.at||r.added||"";
+  Object.values(kids).forEach(v=>v.sort((a,b)=>order.indexOf(kindOf(a))-order.indexOf(kindOf(b))||when(a).localeCompare(when(b))||a.id.localeCompare(b.id)));
+  if(kids._U) (kids[""]=kids[""]||[]).push({id:"_U",title:`${kids._U.length} experiment${kids._U.length>1?"s":""} not on a branch yet: drag them onto a question`});
+  return kids;
+}
+function mapProgress(kids,id){ const vals=[], st=[...(kids[id]||[])];
+  while(st.length){ const r=st.pop(), w=work(r); if(w!=null) vals.push(w); st.push(...(kids[r.id]||[])) }
+  return vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null }
+function descCount(kids,id){ let n=0; const st=[...(kids[id]||[])]; while(st.length){ const r=st.pop(); n++; st.push(...(kids[r.id]||[])) } return n }
+function isBelow(kids,id,anc){ const st=[...(kids[anc]||[])]; while(st.length){ const r=st.pop(); if(r.id===id) return true; st.push(...(kids[r.id]||[])) } return false }
+
+let MK=null, MP=null, mapSel=null, mapFocus=null, mapQ="", mapAddFor=null, mapAddKind="question";
+const mshut = id => !!(ui.mapShut||{})[cur+"/"+id];
+const mview = () => (ui.mapView=ui.mapView||{})[cur];
+function barOf(r){ const k=kindOf(r); if(k==="group") return null; const p=mapProgress(MK,r.id); return p!=null?p:(k==="item"&&r.progress>0&&r.status!=="done"?r.progress:null) }
+const mh = r => { const lines=Math.min(3,Math.max(1,Math.ceil((recTitle(r)||"").length/27))); return 35+lines*18+(barOf(r)!=null?10:0) };
+
+function layoutMap(){
+  const vis=id=>mshut(id)?[]:(MK[id]||[]).filter(r=>!(ui.mapOpen&&finished(r)&&!vis(r.id).length));
+  const span={}, pos={};
+  const measure=r=>{ const ks=vis(r.id); const s=ks.reduce((a,k)=>a+measure(k),0)+GY*Math.max(0,ks.length-1); return span[r.id]=Math.max(mh(r),s) };
+  const top=vis(""); top.forEach(measure);
+  // a top-level branch keeps its side once placed, so adding things doesn't reshuffle the map; new ones go to the lighter side
+  const sides=[[1,[],0],[-1,[],0]], keep=((ui.mapSides=ui.mapSides||{})[cur]=ui.mapSides[cur]||{});
+  const weight=sd=>sd[1].reduce((a,r)=>a+span[r.id]+GY*2,0);
+  top.filter(r=>keep[r.id]).forEach(r=>(keep[r.id]>0?sides[0]:sides[1])[1].push(r));
+  top.filter(r=>!keep[r.id]).forEach(r=>{ const sd=weight(sides[0])<=weight(sides[1])?sides[0]:sides[1]; sd[1].push(r); keep[r.id]=sd[0]; persist() });
+  for(const sd of sides){ sd[1].sort((a,b)=>top.indexOf(a)-top.indexOf(b)); sd[2]=weight(sd) }
+  const place=(r,side,depth,y0,pid)=>{
+    const h=mh(r), sp=span[r.id], ks=vis(r.id), xin=RW/2+GX+(depth-1)*(MW+GX);
+    pos[r.id]={x:side>0?xin:-xin-MW, y:y0+sp/2-h/2, w:MW, h, side, depth, r, pid};
+    let y=y0+(sp-(ks.reduce((a,k)=>a+span[k.id],0)+GY*Math.max(0,ks.length-1)))/2;
+    ks.forEach(k=>{ place(k,side,depth+1,y,r.id); y+=span[k.id]+GY });
+  };
+  for(const [side,list,tot] of sides){ let y=-(tot-GY*2)/2; list.forEach(r=>{ place(r,side,1,y,""); y+=span[r.id]+GY*2 }) }
+  return pos;
+}
+function matchHi(r){
+  const k=kindOf(r), h=ui.mapHi;
+  if(h==="question"||h==="hypothesis"||h==="direction") return k===h&&!finished(r);
+  if(h==="insight") return k==="insight"&&r.status!=="dropped";
+  if(h==="running") return k==="experiment"&&r.status==="running";
+  if(h==="planned") return k==="experiment"&&r.status==="planned";
+  if(h==="task") return k==="item"&&!finished(r);
+  return true }
+function mapStats(){
+  const ns=nodes(), open=k=>ns.filter(n=>n.kind===k&&!finished(n)).length, onMap=S.items.filter(i=>i.parent&&isOpen(i)).length;
+  return [["question","question","Open questions",open("question")],["hypothesis","hypothesis","Hypotheses to test",open("hypothesis")],
+    ["running","experiment","Running",exps().filter(x=>x.status==="running").length],["planned","experiment","Planned",exps().filter(x=>x.status==="planned").length],
+    ["insight","insight","Insights",ns.filter(n=>n.kind==="insight"&&n.status!=="dropped").length],["direction","direction","Open directions",open("direction")],
+    ["task","item","Open tasks on the map",onMap]];
+}
+function renderMap(){
+  if(mdrag&&mdrag.ghost) return;
+  mapSize();
+  MK=mapTree();
+  const tot=mapProgress(MK,"");
+  $("#mapRing").innerHTML=`<span title="Mean completion of the work on the map: tasks by progress, experiments (planned 0, running 50, ended 100), questions, hypotheses and directions by status" style="display:inline-flex;align-items:center;gap:8px;margin-right:4px">${ring(tot||0,38,4)}<span class="muted" style="font-size:12.5px;line-height:1.25">of mapped<br>work done</span></span>`;
+  $("#mapStats").innerHTML=mapStats().map(([key,k,label,n])=>`<span class="mstat${ui.mapHi===key?" on":""}${n?"":" zero"}" data-mhi="${key}" style="--kc:var(--k-${k})" title="Highlight these on the map">${ic(KIND[k].i,"sm")}<b>${n}</b>${label}</span>`).join("");
+  $("#mOpen").checked=!!ui.mapOpen;
+  $("#mLinks").checked=!!ui.mapLinks;
+  $("#mapCv").classList.toggle("nolinks",!ui.mapLinks);
+  $("#mapLegend").innerHTML=["question","hypothesis","experiment","item","insight","direction","note","goal"].map(k=>`<span style="--kc:var(--k-${k})">${ic(KIND[k].i)}${KIND[k].label}</span>`).join("")+`<span><svg width="22" height="6"><path d="M1 3h20" stroke="currentColor" stroke-dasharray="4 3"/></svg>related</span>`;
+  const pos=layoutMap(), q=mapQ.trim().toLowerCase();
+  const hay=r=>[r.id,recTitle(r),r.body,r.problem,r.results,r.issue,r.text].join(" ").toLowerCase();
+  const dim=r=>r.id!=="_U"&&((ui.mapHi&&!matchHi(r))||(q&&!q.split(/\s+/).every(w=>hay(r).includes(w))));
+  const m=S.meta, edges=[], links=[];
+  for(const p of Object.values(pos)){
+    const pp=p.pid?pos[p.pid]:null, side=p.side;
+    const x1=pp?(side>0?pp.x+pp.w:pp.x):side*RW/2, y1=pp?pp.y+pp.h/2:0, x2=side>0?p.x:p.x+p.w, y2=p.y+p.h/2, mx=(x1+x2)/2;
+    edges.push(`<path class="edge" d="M${x1} ${y1}C${mx} ${y1},${mx} ${y2},${x2} ${y2}" stroke="var(--k-${kindOf(p.r)})" stroke-width="${p.depth===1?2.6:p.depth===2?2:1.6}" stroke-opacity="${dim(p.r)?.15:.55}"/>`);
+    for(const rid of (p.r.related||[])){ const o=pos[rid]; if(!o||o.pid===p.r.id||p.pid===rid||o.pid===p.pid) continue;
+      const ax=p.x+p.w/2, ay=p.y+p.h/2, bx=o.x+o.w/2, by=o.y+o.h/2, cx=(ax+bx)/2+(by-ay)*.18, cy=(ay+by)/2-(bx-ax)*.18;
+      links.push(`<path class="xlink" data-a="${esc(p.r.id)}" data-b="${esc(rid)}" d="M${ax} ${ay}Q${cx} ${cy} ${bx} ${by}"/>`) }
+  }
+  const nodeHTML=p=>{
+    const r=p.r, k=kindOf(r), K=KIND[k]||KIND.note, kids=MK[r.id]||[], shut=mshut(r.id), b=barOf(r);
+    let st="", cls="";
+    if(k==="experiment"){ const o=r.outcome&&OUTCOME[r.outcome]; st=o?`<span style="color:${o.c};display:flex">${ic(o.i)}</span>${o.label}`:`${ic(XST[r.status].i)}${XST[r.status].label}`; if(r.status==="running") cls+=" live" }
+    else if(k==="item") st=`${ic(STATUS[r.status].i)}${r.status==="doing"&&r.progress?r.progress+"%":STATUS[r.status].label}`;
+    else if(k==="thought") st=r.done?"handled":""; else if(k==="file") st=esc(r.kind);
+    else if(k!=="group") st=nstLabel(r);
+    if(finished(r)) cls+=" fin"; if(["dropped","skip"].includes(r.status)) cls+=" drop";
+    if(k==="group") cls+=" group"; if(mapSel===r.id) cls+=" msel";
+    if(dim(r)) cls+=" dim"; else if(q||ui.mapHi) cls+=r.id==="_U"?"":" hit";
+    const t=esc(recTitle(r));
+    return `<div class="mnode${cls}" data-mid="${r.id}" style="left:${p.x}px;top:${p.y}px;height:${p.h}px;--kc:var(--k-${k})">
+      <div class="mh">${ic(K.i)}${K.label}${k==="group"?"":`<span class="rid">${r.id}</span>`}<span class="mst">${st}</span></div>
+      <div class="mt" title="${t}">${t}</div>${b!=null?`<div class="mbar" title="${b}% of the work below is done"><i style="width:${b}%"></i></div>`:""}
+      ${kids.length?`<button class="mknob ${p.side>0?"r":"l"}${shut?" cnt":""}" data-mk="toggle" title="${shut?"Show":"Fold"} what's below">${shut?"+"+descCount(MK,r.id):ic("minus")}</button>`:""}
+      ${k==="group"?"":`<button class="mknob add" data-mk="add" title="Add below it (Tab)">${ic("plus")}</button>`}</div>`;
+  };
+  const sub=[nodes().length?`${nodes().length} node${nodes().length>1?"s":""}`:"", `${exps().length} experiment${exps().length===1?"":"s"}`].filter(Boolean).join(" · ");
+  $("#mapCv").innerHTML=`<svg width="1" height="1">${edges.join("")}${links.join("")}</svg>
+    <div class="mroot" data-mid="" style="left:${-RW/2}px;top:${-RH/2}px;height:${RH}px">${ptile(m,"lg").replace("ptile lg","ptile")}<div style="min-width:0;flex:1"><div class="t">${esc(m.title)}</div><div class="s">${sub}</div></div>${tot!=null?ring(tot,40,4):""}
+      <button class="mknob add" data-mk="add" title="Add at the top of the map" style="top:auto;bottom:-11px;left:50%;margin:0 0 0 -11px">${ic("plus")}</button></div>
+    ${Object.values(pos).map(nodeHTML).join("")}
+    ${!nodes().length?`<div class="mhint" style="position:absolute;left:0;top:${-RH/2-58}px">Start with a research question: press + under the project, or ask an agent to “build the research map from the experiments”.</div>`:""}`;
+  MP=pos;
+  if(!mview()) mapFit(); else mapApply();
+  if(mapFocus){ const p=pos[mapFocus], vp=$("#mapVp"); mapFocus=null;
+    if(p){ const v=mview(); v.s=Math.max(v.s,.85); v.x=vp.clientWidth/2-(p.x+p.w/2)*v.s; v.y=vp.clientHeight/2-(p.y+p.h/2)*v.s; mapApply(); mapSave() } }
+  if(mapAddFor!==null) placeAdd();
+}
+function mapApply(){ const v=mview(); $("#mapCv").style.transform=`translate(${v.x}px,${v.y}px) scale(${v.s})` }
+function mapSave(){ clearTimeout(mapSave._t); mapSave._t=setTimeout(persist,300) }
+function mapSize(){ const vp=$("#mapVp"); if(!vp.offsetParent) return;
+  vp.style.height=Math.max(440,innerHeight-Math.max(70,vp.getBoundingClientRect().top+scrollY)-18)+"px" }
+addEventListener("resize",()=>{ if(view==="project"&&curTab()==="map") mapSize() });
+function mapFit(all){
+  const vp=$("#mapVp"), W=vp.clientWidth, H=vp.clientHeight; if(!W) return;
+  let x0=-RW/2, x1=RW/2, y0=-RH/2-60, y1=RH/2;
+  Object.values(MP||{}).forEach(p=>{ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x+p.w); y0=Math.min(y0,p.y); y1=Math.max(y1,p.y+p.h) });
+  // the first view stays readable: if everything only fits very small, start from the project in the middle instead
+  const fit=Math.min(1,(W-60)/(x1-x0),(H-110)/(y1-y0)), s=all?Math.max(.15,fit):Math.max(.6,fit);
+  const cx=s>fit?0:(x0+x1)/2, cy=s>fit?0:(y0+y1)/2;
+  (ui.mapView=ui.mapView||{})[cur]={s, x:W/2-cx*s, y:(H-40)/2-cy*s}; mapApply(); mapSave();
+}
+function mapZoom(f,cx,cy){
+  const vp=$("#mapVp"), v=mview(); if(!v) return;
+  if(cx==null){ cx=vp.clientWidth/2; cy=vp.clientHeight/2 }
+  const s=Math.max(.15,Math.min(2.2,v.s*f)); v.x=cx-(cx-v.x)*s/v.s; v.y=cy-(cy-v.y)*s/v.s; v.s=s; mapApply(); mapSave();
+}
+function setParent(id,p){
+  const r=allRecs().find(x=>x.id===id);
+  const off=!p&&r&&!["M","X"].includes(id[0]);
+  return (id[0]==="T"?api({op:"thought_update",id,fields:{parent:p}}):upd(id,{parent:p})).then(()=>toast(off?`${id} is off the map`:p?`${id} now under ${p}`:`${id} at the top`,"map"));
+}
+/* the quick-add popover: type a title, pick a kind, Enter; stays open for the next one */
+function openAdd(pid){
+  mapAddFor=pid; const par=pid?allRecs().find(r=>r.id===pid):null;
+  mapAddKind=NEXT_KIND[par?kindOf(par):""]||"question";
+  const unplaced=[...S.items.filter(i=>!i.parent&&isOpen(i)),...(MK._U||[]),...(S.thoughts||[]).filter(t=>!t.parent&&!t.done),...pfiles().filter(f=>!f.parent),...S.items.filter(i=>!i.parent&&!isOpen(i))]
+    .filter(r=>r.id!==pid);
+  const grp=(label,xs)=>xs.length?`<optgroup label="${label}">${xs.map(r=>`<option value="${r.id}">${r.id} · ${esc(recTitle(r).slice(0,70))}</option>`).join("")}</optgroup>`:"";
+  $("#mapAdd").innerHTML=`<div class="under">${par?`Below <b>${pid}</b> ${esc(recTitle(par))}`:`At the top of the map, under <b>${esc(S.meta.title)}</b>`}</div>
+    <input class="inp" id="maTitle" placeholder="Title…  (Enter adds, Esc closes)" autocomplete="off">
+    <div class="kinds">${ADD_KINDS.map(k=>`<button data-mak="${k}" style="--kc:var(--k-${k})" class="${k===mapAddKind?"on":""}">${ic(KIND[k].i)}${KIND[k].label}</button>`).join("")}</div>
+    <div class="foot"><select class="sel" id="maPick"><option value="">…or hang something existing here</option>${grp("Open tasks",unplaced.filter(r=>kindOf(r)==="item"&&isOpen(r)))}${grp("Unsorted experiments",unplaced.filter(r=>kindOf(r)==="experiment"))}${grp("Thoughts",unplaced.filter(r=>kindOf(r)==="thought"))}${grp("Files",unplaced.filter(r=>kindOf(r)==="file"))}${grp("Finished tasks",unplaced.filter(r=>kindOf(r)==="item"&&!isOpen(r)))}</select>
+      <button class="btn small primary" id="maGo">${ic("plus","sm")}Add</button></div>`;
+  $("#mapAdd").classList.add("on"); placeAdd(); $("#maTitle").focus();
+}
+function placeAdd(){
+  const el=mapAddFor?document.querySelector(`#mapCv [data-mid="${mapAddFor}"]`):document.querySelector('#mapCv .mroot'), box=$("#mapAdd"), vp=$("#mapVp");
+  if(!el){ closeAdd(); return }
+  const a=el.getBoundingClientRect(), v=vp.getBoundingClientRect();
+  let x=a.left-v.left+a.width/2-170, y=a.bottom-v.top+16;
+  if(y+box.offsetHeight>v.height-8) y=Math.max(8,a.top-v.top-box.offsetHeight-12);
+  box.style.left=Math.max(8,Math.min(v.width-348,x))+"px"; box.style.top=y+"px";
+}
+function closeAdd(){ mapAddFor=null; $("#mapAdd").classList.remove("on") }
+async function mapCreate(){
+  const inp=$("#maTitle"), title=inp.value.trim(); if(!title) return;
+  const pid=mapAddFor||"", k=mapAddKind;
+  const op=k==="experiment"?{op:"add",coll:"experiments",fields:{title,parent:pid}}:k==="item"?{op:"add",fields:{title,parent:pid}}:{op:"add",coll:"nodes",fields:{title,kind:k,parent:pid}};
+  inp.value=""; await api(op);
+  if(S.last){ toast(`Added ${S.last}`,KIND[k].i); if(pid) ui.mapShut&&delete ui.mapShut[cur+"/"+pid] }
+  if(mapAddFor!==null){ placeAdd(); $("#maTitle")?.focus() }
+}
+$("#mapAdd").addEventListener("pointerdown",e=>e.stopPropagation());
+$("#mapAdd").addEventListener("click",e=>{
+  const b=e.target.closest("[data-mak]"); if(b){ mapAddKind=b.dataset.mak; document.querySelectorAll("#mapAdd [data-mak]").forEach(x=>x.classList.toggle("on",x===b)); $("#maTitle").focus(); return }
+  if(e.target.closest("#maGo")) mapCreate();
+});
+$("#mapAdd").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.id==="maTitle"){ e.preventDefault(); mapCreate() }
+  if(e.key==="Escape"){ e.stopPropagation(); closeAdd() }
+  if(e.key==="Tab"&&e.target.id==="maTitle"){ e.preventDefault(); const i=ADD_KINDS.indexOf(mapAddKind); mapAddKind=ADD_KINDS[(i+(e.shiftKey?ADD_KINDS.length-1:1))%ADD_KINDS.length];
+    document.querySelectorAll("#mapAdd [data-mak]").forEach(x=>x.classList.toggle("on",x.dataset.mak===mapAddKind)) }
+});
+$("#mapAdd").addEventListener("change",e=>{ if(e.target.id==="maPick"&&e.target.value){ const pid=mapAddFor||""; setParent(e.target.value,pid).then(()=>{ if(mapAddFor!==null) openAdd(pid) }) } });
+/* pan, zoom, select, drag a node onto another to move it there */
+let mdrag=null;
+$("#mapVp").addEventListener("wheel",e=>{ if(!mview()) return; e.preventDefault();
+  if(e.ctrlKey||e.metaKey){ const v=$("#mapVp").getBoundingClientRect(); mapZoom(Math.exp(-e.deltaY*.01),e.clientX-v.left,e.clientY-v.top) }
+  else { const v=mview(); v.x-=e.deltaX; v.y-=e.deltaY; mapApply(); mapSave() } },{passive:false});
+$("#mapVp").addEventListener("pointerdown",e=>{
+  if(e.button!==0||e.target.closest(".mctl,.mknob,.mlegend")) return;
+  const n=e.target.closest("[data-mid]");
+  mdrag={id:n?n.dataset.mid:null, el:n, x:e.clientX, y:e.clientY, moved:false, v:{...mview()}};
+  if(!n) $("#mapVp").classList.add("panning");
+  if(mapAddFor!==null&&!n) closeAdd();
+});
+window.addEventListener("pointermove",e=>{
+  if(!mdrag) return;
+  const dx=e.clientX-mdrag.x, dy=e.clientY-mdrag.y;
+  if(!mdrag.moved&&Math.hypot(dx,dy)<5) return;
+  if(!mdrag.id){ mdrag.moved=true; const v=mview(); v.x=mdrag.v.x+dx; v.y=mdrag.v.y+dy; mapApply(); return }
+  if(mdrag.id==="_U"||mdrag.id==="") return;
+  if(!mdrag.moved){ mdrag.moved=true; mdrag.el.classList.add("dragging"); const g=mdrag.el.cloneNode(true); g.classList.add("mghost"); g.classList.remove("dragging","msel");
+    g.querySelectorAll(".mknob").forEach(k=>k.remove()); g.style.left=g.style.top="0"; document.body.appendChild(g); mdrag.ghost=g; closeAdd() }
+  mdrag.ghost.style.transform=`translate(${e.clientX+8}px,${e.clientY+8}px) rotate(-2deg)`;
+  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest("#mapCv [data-mid]"), tid=t?.dataset.mid;
+  const ok=t&&tid!==mdrag.id&&!isBelow(MK,tid,mdrag.id)&&(tid!=="_U"||kindOf({id:mdrag.id,kind:""})==="experiment");
+  document.querySelectorAll("#mapCv .target").forEach(x=>x!==t&&x.classList.remove("target"));
+  if(ok) t.classList.add("target"); mdrag.target=ok?tid:null;
+});
+window.addEventListener("pointerup",e=>{
+  if(!mdrag) return; const d=mdrag; mdrag=null;
+  $("#mapVp").classList.remove("panning");
+  if(!d.id&&d.moved){ mapSave(); return }
+  if(d.ghost){ d.ghost.remove(); d.el.classList.remove("dragging"); document.querySelectorAll("#mapCv .target").forEach(x=>x.classList.remove("target"));
+    const cur_=allRecs().find(r=>r.id===d.id);
+    if(d.target!=null&&cur_&&(cur_.parent||"")!==(d.target==="_U"?"":d.target)) setParent(d.id,d.target==="_U"?"":d.target);
+    else renderMap(); return }
+  if(d.moved||d.id==null) { if(d.id==null&&!d.moved){ mapSel=null; document.querySelectorAll("#mapCv .msel").forEach(x=>x.classList.remove("msel")) } return }
+  if(d.id==="_U"||d.id===""){ if(d.id==="_U"){ (ui.mapShut=ui.mapShut||{})[cur+"/_U"]=!mshut("_U"); persist(); renderMap() } return }
+  mapSel=d.id; openDrawer(d.id); renderMap();
+});
+$("#mapVp").addEventListener("click",e=>{
+  const z=e.target.closest("[data-mz]"); if(z){ const f=+z.dataset.mz; f?mapZoom(f>0?1.25:.8):mapFit(true); return }
+  const k=e.target.closest("[data-mk]"); if(!k) return;
+  const id=k.closest("[data-mid]").dataset.mid;
+  if(k.dataset.mk==="toggle"){ ui.mapShut=ui.mapShut||{}; ui.mapShut[cur+"/"+id]=!mshut(id); persist(); renderMap() }
+  else { mapSel=id||null; openAdd(id) }
+});
+$("#mapBar").addEventListener("click",e=>{ const h=e.target.closest("[data-mhi]"); if(h){ ui.mapHi=ui.mapHi===h.dataset.mhi?"":h.dataset.mhi; persist(); renderMap() } });
+$("#mq").addEventListener("input",e=>{ mapQ=e.target.value; renderMap() });
+$("#mOpen").onchange=e=>{ ui.mapOpen=e.target.checked; persist(); renderMap() };
+$("#mLinks").onchange=e=>{ ui.mapLinks=e.target.checked; persist(); renderMap() };
+// hovering a card lights up its own related links (the only way to see them when "related links" is off)
+$("#mapCv").addEventListener("mouseover",e=>{ const n=e.target.closest(".mnode"); if(!n) return;
+  const id=n.dataset.mid; $("#mapCv").querySelectorAll(".xlink").forEach(l=>l.classList.toggle("hot",l.dataset.a===id||l.dataset.b===id)) });
+$("#mapCv").addEventListener("mouseout",e=>{ const n=e.target.closest(".mnode"); if(!n||n.contains(e.relatedTarget)) return;
+  $("#mapCv").querySelectorAll(".xlink.hot").forEach(l=>l.classList.remove("hot")) });
+$("#mNewQ").onclick=()=>openAdd("");
+function mapShow(id){   // open the map centred on a record, unfolding the branches above it
+  closeDrawer(); mapSel=mapFocus=id; const k=mapTree(), up={};
+  Object.entries(k).forEach(([p,xs])=>xs.forEach(x=>up[x.id]=p));
+  for(let p=up[id];p;p=up[p]) if(ui.mapShut) delete ui.mapShut[cur+"/"+p];
+  if(curTab()!=="map") go(`#/${encodeURIComponent(cur)}/map`); else renderMap();
+}
+function mapAddAt(id){ closeDrawer(); mapSel=id; if(curTab()!=="map") go(`#/${encodeURIComponent(cur)}/map`); setTimeout(()=>openAdd(id),80) }
+
+/* drawers for map nodes and thoughts, and the "On the map" picker shared by every record */
+function parentSelect(r){
+  const kids=MK||mapTree(), k=kindOf(r);
+  const ok=x=>x.id!==r.id&&!isBelow(kids,x.id,r.id);
+  const opt=x=>`<option value="${x.id}" ${r.parent===x.id?"selected":""}>${x.id} · ${(KIND[kindOf(x)]||{}).label||""} · ${esc(recTitle(x).slice(0,64))}</option>`;
+  const grp=(label,xs)=>xs.length?`<optgroup label="${label}">${xs.map(opt).join("")}</optgroup>`:"";
+  const none=["M","X"].includes(r.id[0])?(k==="experiment"?"Unsorted (not on a branch)":"Top level, under the project"):"Not on the map";
+  return `<select class="sel" id="dParent" style="max-width:100%">${r.parent&&!allRecs().some(x=>x.id===r.parent)?`<option selected value="${esc(r.parent)}">${esc(r.parent)} (gone)</option>`:""}<option value="" ${r.parent?"":"selected"}>${none}</option>
+    ${grp("Map nodes",nodes().filter(ok))}${grp("Experiments",exps().filter(ok))}${grp("Tasks on the map",S.items.filter(x=>x.parent&&ok(x)))}</select>`;
+}
+const kidRows = id => (mapTree()[id]||[]).map(c=>{ const k=kindOf(c);
+  const st=k==="experiment"?XST[c.status].label:k==="item"?STATUS[c.status].label:k==="thought"?(c.done?"handled":""):k==="file"?c.kind:nstLabel(c);
+  return `<div class="kidrow" data-open="${c.id}" style="--kc:var(--k-${k})">${ic(KIND[k].i,"sm")}<span class="rid">${c.id}</span><span class="t">${esc(recTitle(c))}</span><span class="muted" style="font-size:12px">${esc(st)}</span></div>` }).join("");
+function renderNodeDrawer(n,keepNote){
+  const K=KIND[n.kind]||KIND.note, kc=`var(--k-${n.kind})`, known=new Set(allRecs().map(r=>r.id)), kr=kidRows(n.id);
+  const back=allRecs().filter(o=>o.id!==n.id&&(o.related||[]).includes(n.id));
+  $("#drawer").innerHTML=`<div class="dhead"><span class="rid">${n.id}</span>
+      <textarea class="dtitle" id="dTitle" rows="1">${esc(n.title)}</textarea>
+      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+    <div class="dbody">
+      <div class="timeline"><span style="color:${kc};font-weight:650">${ic(K.i,"sm")}${K.label}</span><span>${ownerDot(n.by)} added by ${esc(n.by||"?")} ${ago(n.created)}</span>
+        <a data-mapgo="${n.id}" style="cursor:pointer">${ic("map","sm")}show on the map</a></div>
+      <div class="ctrl" style="margin-top:12px">
+        <label>Kind</label><div class="pills">${NODE_KINDS.map(k=>`<button class="pill ${n.kind===k?"on":""}" data-set-kind="${k}" style="${n.kind===k?`color:var(--k-${k})`:""}"><span style="color:var(--k-${k});display:flex">${ic(KIND[k].i,"sm")}</span>${KIND[k].label}</button>`).join("")}</div>
+        <label>Status</label><div class="pills">${NST.map((s_,i)=>`<button class="pill ${n.status===s_?"on":""}" data-set-status="${s_}" style="${n.status===s_?`color:${kc}`:""}">${K.st[i]}</button>`).join("")}</div>
+        <label>Under</label><div>${parentSelect(n)}</div>
+        <label>Owner</label><div class="pills">${["",...(S.meta.people||[])].map(o=>`<button class="pill ${(n.owner||"")===o?"on":""}" data-set-owner="${esc(o)}">${o?ownerDot(o)+esc(o):"nobody"}</button>`).join("")}</div>
+        <label>Related</label><div><input class="inp mono" id="dRelated" value="${esc((n.related||[]).join(", "))}" placeholder="other ids it bears on, e.g. X04, M02 (dashed lines on the map)">
+          ${(n.related||[]).length?`<div class="srcs" style="margin-top:6px">${n.related.map(r=>known.has(r)?`<span class="chip rel" data-open="${esc(r)}">${esc(r)}</span>`:`<span class="chip tag">${esc(r)}?</span>`).join("")}</div>`:""}
+          ${back.length?`<div class="srcs" style="margin-top:6px;align-items:center"><span class="muted" style="font-size:12px">linked from</span>${back.map(b=>`<span class="chip rel" data-open="${esc(b.id)}">${esc(b.id)}</span>`).join("")}</div>`:""}</div>
+      </div>
+      <div class="sec"><h5>${ic("note","sm")}Detail${micBtn("dBody")}</h5>${mdView("dBody",n.body,"field")}<textarea class="field${n.body?" hidden":""}" id="dBody" rows="${rows(n.body,3,16)}" placeholder="${BODY_PH[n.kind]||""}">${esc(n.body)}</textarea></div>
+      <div class="sec"><h5>${ic("map","sm")}Below it</h5>${kr?`<div class="card list" style="padding:4px">${kr}</div>`:""}
+        <div style="margin-top:8px"><button class="btn small" data-maddat="${n.id}">${ic("plus","sm")}Add below</button></div></div>
+      ${notesHTML(n,keepNote)}
+      <div class="sec" style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
+        <span class="muted" style="font-size:12px;display:flex;gap:5px;align-items:center">${ic("clock","sm")}Updated ${ago(n.updated)}</span>
+        <button class="ghost danger" id="dDelete" title="What's below it moves up one level">${ic("trash","sm")}Delete ${K.label.toLowerCase()}</button></div>
+    </div>`;
+  autosize($("#dTitle"));
+}
+function renderThoughtDrawer(t){
+  const kr=kidRows(t.id);
+  $("#drawer").innerHTML=`<div class="dhead"><span class="rid">${t.id}</span><div class="dtitle" style="padding-top:2px">Thought</div>
+      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+    <div class="dbody">
+      <div class="timeline"><span style="color:var(--k-thought)">${ic("bulb","sm")}Thought</span><span>${ownerDot(t.who)} by ${esc(t.who)} ${ago(t.at)}</span></div>
+      <div class="ctrl" style="margin-top:12px">
+        <label>Handled</label><div class="pills"><button class="pill ${t.done?"":"on"}" ${t.done?`data-tdone="${t.id}"`:""}>Open</button><button class="pill ${t.done?"on":""}" style="${t.done?"color:var(--done)":""}" ${t.done?"":`data-tdone="${t.id}"`}>${ic("check","sm")}Handled</button></div>
+        <label>On the map</label><div>${parentSelect(t)}</div>
+      </div>
+      <div class="sec"><h5>${ic("bulb","sm")}Text</h5><textarea class="field" id="dText" rows="${rows(t.text,3,14)}">${esc(t.text)}</textarea></div>
+      <div class="sec"><h5>${ic("arrow","sm")}Turn it into</h5><div class="pills">${["question","hypothesis","insight","direction"].map(k=>`<button class="pill" data-tconv="${k}"><span style="color:var(--k-${k});display:flex">${ic(KIND[k].i,"sm")}</span>${KIND[k].label}</button>`).join("")}
+        <button class="pill" data-tpromote="${t.id}"><span style="color:var(--k-item);display:flex">${ic("todo","sm")}</span>Task</button></div>
+        <div class="muted" style="font-size:12px;margin-top:6px">Keeps its place on the map and marks the thought handled.</div></div>
+      ${kr?`<div class="sec"><h5>${ic("map","sm")}Below it</h5><div class="card list" style="padding:4px">${kr}</div></div>`:""}
+      <div class="sec" style="margin-top:30px;display:flex;justify-content:flex-end"><button class="ghost danger" data-tdel="${t.id}">${ic("trash","sm")}Delete thought</button></div>
+    </div>`;
+}
+async function convertThought(t,kind){
+  const lines=t.text.trim().split("\n"), title=lines[0].slice(0,110), body=(lines.length>1||lines[0].length>110)?t.text.trim():"";
+  await api({op:"add",coll:"nodes",fields:Object.assign({title,kind,body},t.parent?{parent:t.parent}:{})});
+  const nid=S.last;
+  for(const r of allRecs().filter(r=>r.parent===t.id)) await setParent(r.id,nid);
+  await api({op:"thought_update",id:t.id,fields:{done:true}}); toast(`Created ${nid}`,KIND[kind].i); openDrawer(nid);
+}
+
 function renderThoughts(){
   const show=$("#showDoneThoughts").checked;
   const ts=(S.thoughts||[]).filter(t=>show||!t.done);
@@ -1351,7 +1798,7 @@ function renderExpDrawer(x,keepNote){
       <textarea class="dtitle" id="dTitle" rows="1">${esc(x.title)}</textarea>
       <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
     <div class="dbody">
-      <div class="timeline">${ic("flask","sm")}<span>Experiment</span>
+      <div class="timeline">${ic("flask","sm")}<span>Experiment</span><a data-mapgo="${x.id}" style="cursor:pointer">${ic("map","sm")}on the map</a>
         ${x.started?`<span>${ic("play","sm")}started ${ago(x.started)}</span>`:""}
         ${x.ended?`<span>${ic("done","sm")}ended ${ago(x.ended)}</span>`:""}
         ${x.started?`<span>${ic("clock","sm")}${x.status==="running"?"running for ":"took "}${dur(x.started,x.ended||null)}</span>`:""}</div>
@@ -1359,6 +1806,7 @@ function renderExpDrawer(x,keepNote){
         <label>Status</label><div class="pills">${Object.entries(XST).map(([k,v])=>`<button class="pill ${x.status===k?"on":""}" data-set-status="${k}" style="${x.status===k?`color:${v.c}`:""}"><span style="color:${v.c};display:flex">${ic(v.i,"sm")}</span>${v.label}</button>`).join("")}</div>
         <label>Outcome</label><div class="pills"><button class="pill ${!x.outcome?"on":""}" data-set-outcome="">not yet</button>${Object.entries(OUTCOME).map(([k,v])=>`<button class="pill ${x.outcome===k?"on":""}" data-set-outcome="${k}" style="${x.outcome===k?`color:${v.c}`:""}"><span style="color:${v.c};display:flex">${ic(v.i,"sm")}</span>${v.label}</button>`).join("")}</div>
         <label>Owner</label><div class="pills">${["",...(S.meta.people||[])].map(o=>`<button class="pill ${(x.owner||"")===o?"on":""}" data-set-owner="${esc(o)}">${o?ownerDot(o)+esc(o):"nobody"}</button>`).join("")}</div>
+        <label>On the map</label><div>${parentSelect(x)}</div>
         <label>Where</label><input class="inp mono" id="dWhere" value="${esc(x.location)}" placeholder="host, path, job id, notebook…">
         <label>Related</label><div><input class="inp mono" id="dRelated" value="${esc((x.related||[]).join(", "))}" placeholder="item or experiment ids, e.g. E09, X02">
           ${(x.related||[]).length?`<div class="srcs" style="margin-top:6px">${x.related.map(r=>known.has(r)?`<span class="chip rel" data-open="${esc(r)}" title="${esc(findRec(r).title)}">${esc(r)}</span>`:`<span class="chip tag">${esc(r)}?</span>`).join("")}</div>`:""}
@@ -1367,6 +1815,9 @@ function renderExpDrawer(x,keepNote){
       <div class="sec"><h5>${ic("alert","sm")}Problem / question${micBtn("dProblem")}</h5>${mdView("dProblem",x.problem,"field")}<textarea class="field${x.problem?" hidden":""}" id="dProblem" rows="${rows(x.problem,2,10)}" placeholder="Why run this? What do you expect?">${esc(x.problem)}</textarea></div>
       <div class="sec"><h5>${ic("server","sm")}Setup${micBtn("dSetup")}</h5>${mdView("dSetup",x.setup,"field mono")}<textarea class="field mono${x.setup?" hidden":""}" id="dSetup" rows="${rows(x.setup,2,12,90)}" placeholder="What changed vs. the main run: config, command, model, seeds…">${esc(x.setup)}</textarea></div>
       <div class="sec"><h5>${ic("chart","sm")}Results${micBtn("dResults")}</h5>${mdView("dResults",x.results,"field mono resbox")}<textarea class="field mono resbox${x.results?" hidden":""}" id="dResults" rows="${rows(x.results,4,20,90)}" placeholder="Numbers, tables, what came out and what it means…">${esc(x.results)}</textarea></div>
+      ${kidRows(x.id)?`<div class="sec"><h5>${ic("map","sm")}Below it on the map: what it found and opened up</h5><div class="card list" style="padding:4px">${kidRows(x.id)}</div>
+        <div style="margin-top:8px"><button class="btn small" data-maddat="${x.id}">${ic("plus","sm")}Add an insight or direction</button></div></div>`
+        :`<div class="sec"><button class="btn small" data-maddat="${x.id}">${ic("gem","sm")}Add what it found (an insight) on the map</button></div>`}
       ${(x.tags||[]).length?`<div class="sec"><h5>${ic("link","sm")}Tags</h5><div class="srcs">${x.tags.map(t=>`<span class="chip tag">#${esc(t)}</span>`).join("")}</div></div>`:""}
       ${notesHTML(x,keepNote)}
       <div class="sec" style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
@@ -1375,10 +1826,14 @@ function renderExpDrawer(x,keepNote){
     </div>`;
   autosize($("#dTitle"));
 }
-const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id) || pfiles().find(f=>f.id===id);
+const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id) || nodes().find(n=>n.id===id) || pfiles().find(f=>f.id===id) || (S.thoughts||[]).find(t=>t.id===id);
 function renderDrawer(id){
   const D=$("#drawer");
   const keepNote=D.querySelector("#noteInput")?.value||"";
+  const nd=nodes().find(n=>n.id===id);
+  if(nd) return renderNodeDrawer(nd,keepNote);
+  const th=(S.thoughts||[]).find(t=>t.id===id);
+  if(th) return renderThoughtDrawer(th);
   const ex=exps().find(x=>x.id===id);
   if(ex) return renderExpDrawer(ex,keepNote);
   const fl=pfiles().find(f=>f.id===id);
@@ -1395,6 +1850,7 @@ function renderDrawer(id){
         <label>Progress</label><div class="slider"><input type="range" min="0" max="100" step="10" value="${pct(it)}" id="dProg"><b id="dProgV">${pct(it)}%</b></div>
         <label>Priority</label><div class="pills">${Object.keys(PRI).map(p=>`<button class="pill ${it.priority===p?"on":""}" data-set-pri="${p}" style="${it.priority===p?`color:var(--${p.toLowerCase()})`:""}">${ic("flag","sm")}${p} · ${PRI[p]}</button>`).join("")}</div>
         <label>Owner</label><div class="pills">${["",...(S.meta.people||[])].map(o=>`<button class="pill ${(it.owner||"")===o?"on":""}" data-set-owner="${esc(o)}">${o?ownerDot(o)+esc(o):"nobody"}</button>`).join("")}</div>
+        <label>On the map</label><div>${parentSelect(it)}</div>
         <label>Category</label><select class="sel" id="dCat">${allCats().map(c=>`<option ${c===it.category?"selected":""}>${esc(c)}</option>`).join("")}</select>
         ${it.kind||(it.tags||[]).length?`<label>Type</label><div>${it.kind?`<span class="chip st">${esc(it.kind)}</span> `:""}${(it.tags||[]).map(t=>`<span class="chip tag">#${esc(t)}</span>`).join(" ")}</div>`:""}
       </div>
@@ -1403,6 +1859,7 @@ function renderDrawer(id){
       <div class="sec"><h5>${ic("alert","sm")}Problem${micBtn("dIssue")}</h5><textarea class="field" id="dIssue" rows="${Math.min(10,Math.max(3,Math.ceil((it.issue||"").length/80)))}" placeholder="What's wrong / what's needed…">${esc(it.issue)}</textarea></div>
       <div class="sec"><h5>${ic("spark","sm")}Suggested fix${micBtn("dFix")}</h5><textarea class="field fixbox" id="dFix" rows="${Math.min(14,Math.max(3,Math.ceil((it.fix||"").length/80)+ (it.fix||"").split("\n").length-1))}" placeholder="What to do…">${esc(it.fix)}</textarea></div>
       ${src?`<div class="sec"><h5>${ic("link","sm")}Sources</h5><div class="srcs">${src}</div></div>`:""}
+      ${kidRows(it.id)?`<div class="sec"><h5>${ic("map","sm")}Below it on the map</h5><div class="card list" style="padding:4px">${kidRows(it.id)}</div></div>`:""}
       ${linked.length?`<div class="sec"><h5>${ic("flask","sm")}Experiments (${linked.length})</h5><div class="card list xside">${linked.map(x=>xrowHTML(x,true).replace("<span class=\"rmeta\">",`<span class="rmeta">${outChip(x.outcome)}`)).join("")}</div></div>`:""}
       ${notesHTML(it,keepNote)}
       <div class="sec" style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
@@ -1413,7 +1870,7 @@ function renderDrawer(id){
 }
 function autosize(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
 const upd = (id,fields)=>api({op:"update",id,fields});
-const FIELD_MAP={fTitle:"title",fDesc:"description",fTags:"tags",fRelated:"related",dTitle:"title",dIssue:"issue",dFix:"fix",dProblem:"problem",dSetup:"setup",dResults:"results",dWhere:"location",dRelated:"related"};
+const FIELD_MAP={dBody:"body",fTitle:"title",fDesc:"description",fTags:"tags",fRelated:"related",dTitle:"title",dIssue:"issue",dFix:"fix",dProblem:"problem",dSetup:"setup",dResults:"results",dWhere:"location",dRelated:"related"};
 
 /* ---------- voice input ---------- */
 let rec=null, busyMic=null, httpsPort=0;
@@ -1488,7 +1945,7 @@ document.addEventListener("click",e=>{
   const mic=e.target.closest("[data-mic]"); if(mic){e.preventDefault();e.stopPropagation();micClick(mic.dataset.mic);return}
   if(e.target.closest("[data-newproj]")){openNewProject();return}
   if(view!=="project") return;
-  const t=e.target.closest("[data-check],[data-id],[data-tab],[data-status],[data-cat],[data-pri],[data-owner],[data-group],[data-open],[data-tdone],[data-tdel],[data-tpromote],[data-set-status],[data-set-pri],[data-set-owner],[data-set-outcome]");
+  const t=e.target.closest("[data-check],[data-id],[data-tab],[data-status],[data-cat],[data-pri],[data-owner],[data-group],[data-open],[data-tdone],[data-tdel],[data-tpromote],[data-set-status],[data-set-pri],[data-set-owner],[data-set-outcome],[data-set-kind],[data-tconv],[data-maddat],[data-mapgo]");
   if(!t) return;
   const d=t.dataset;
   if(d.check){e.stopPropagation();const it=S.items.find(i=>i.id===d.check);upd(it.id,{status:it.status==="done"?"todo":"done"});toast(it.status==="done"?"Reopened":"Nice, done");return}
@@ -1497,8 +1954,12 @@ document.addEventListener("click",e=>{
   if(d.setPri){upd(openId,{priority:d.setPri});return}
   if(d.setOwner!==undefined){upd(openId,{owner:d.setOwner});return}
   if(d.setOutcome!==undefined){upd(openId,{outcome:d.setOutcome});return}
+  if(d.setKind){upd(openId,{kind:d.setKind});return}
+  if(d.tconv){const th=S.thoughts.find(x=>x.id===openId);if(th)convertThought(th,d.tconv);return}
+  if(d.maddat){mapAddAt(d.maddat);return}
+  if(d.mapgo){mapShow(d.mapgo);return}
   if(d.tdone){const th=S.thoughts.find(x=>x.id===d.tdone);api({op:"thought_update",id:th.id,fields:{done:!th.done}});return}
-  if(d.tdel){if(confirm("Delete this thought?"))api({op:"thought_delete",id:d.tdel});return}
+  if(d.tdel){if(confirm("Delete this thought?")){if(openId===d.tdel)closeDrawer();api({op:"thought_delete",id:d.tdel})}return}
   if(d.tpromote){const th=S.thoughts.find(x=>x.id===d.tpromote);promote(th);return}
   if(d.open){e.stopPropagation();if(findRec(d.open))openDrawer(d.open);return}
   if(d.group){ui.closed[d.group]=!ui.closed[d.group];persist();renderItems();return}
@@ -1509,9 +1970,10 @@ document.addEventListener("click",e=>{
 });
 async function promote(th){
   const title=th.text.split("\n")[0].slice(0,110);
-  await api({op:"add",fields:{title,issue:th.text,priority:"P2"}});
-  await api({op:"thought_update",id:th.id,fields:{done:true}});
-  const it=S.items[S.items.length-1]; toast("Created "+it.id); openDrawer(it.id);
+  await api({op:"add",fields:Object.assign({title,issue:th.text,priority:"P2"},th.parent?{parent:th.parent}:{})});
+  const it=S.items[S.items.length-1];
+  for(const r of allRecs().filter(r=>r.parent===th.id)) await setParent(r.id,it.id);
+  await api({op:"thought_update",id:th.id,fields:{done:true}}); toast("Created "+it.id); openDrawer(it.id);
 }
 $("#scrim").onclick=()=>closeDrawer();
 $("#drawer").addEventListener("click",e=>{
@@ -1534,11 +1996,13 @@ $("#drawer").addEventListener("change",e=>{
   if(e.target.id==="tParent"){ libApi({op:"topic_update",id:openId,fields:{parent:e.target.value}}); return }
   if(e.target.id==="dProg"){const v=+e.target.value;const it=S.items.find(i=>i.id===openId);const f={progress:v};if(v>0&&v<100&&it.status==="todo")f.status="doing";if(v===0&&it.status==="done")f.status="todo";upd(openId,f)}
   if(e.target.id==="dCat") upd(openId,{category:e.target.value});
+  if(e.target.id==="dParent") setParent(openId,e.target.value);
 });
 $("#drawer").addEventListener("focusout",e=>{
   if(openKind!=="rec"){ ({idea:ideaFocusout,topic:topicFocusout}[openKind]||paperFocusout)(e); if(pendingRefresh && !$("#drawer").contains(e.relatedTarget)){pendingRefresh=false;refresh()} return }
   const it=findRec(openId); if(!it) return;
   if(e.target.id==="fBody"){ docFocusout(e,it); return }
+  if(e.target.id==="dText"){ if(e.target.value.trim()&&e.target.value.trim()!==it.text) api({op:"thought_update",id:it.id,fields:{text:e.target.value.trim()}}); return }
   const f=FIELD_MAP[e.target.id];
   const curv=Array.isArray(it[f])?it[f].join(", "):(it[f]||"");
   const mv=$(`[data-mdedit="${e.target.id}"]`);
@@ -1583,11 +2047,16 @@ $("#themeBtn").onclick=()=>{const r=document.documentElement;r.dataset.theme=isD
 try{const th=localStorage.getItem("bb.theme");if(th)document.documentElement.dataset.theme=th}catch(e){}
 syncThemeIcon();
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){ if(rec){stopRec(true);return} if(openId){closeDrawer();return} closeMenu(); }
+  if(e.key==="Escape"){ if(rec){stopRec(true);return} if(openId){closeDrawer();return} if(mapAddFor!==null){closeAdd();return} closeMenu(); }
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || $("#newDlg").open) return;
   if(e.key==="g"){go("#/");return}
   if(view==="library"&&e.key==="/"){e.preventDefault();$("#lq").focus();return}
   if(view!=="project") return;
+  if(curTab()==="map"&&!openId){
+    if(e.key==="f"){e.preventDefault();mapFit(true);return}
+    if(e.key==="Tab"&&mapSel){e.preventDefault();openAdd(mapSel);return}
+    if(e.key==="+"||e.key==="="){mapZoom(1.25);return} if(e.key==="-"){mapZoom(.8);return}
+  }
   if(e.key==="/"){e.preventDefault();go(`#/${encodeURIComponent(cur)}/items`);setTimeout(()=>$("#q").focus(),60)}
   if(e.key==="t"){e.preventDefault();go(`#/${encodeURIComponent(cur)}/focus`);setTimeout(()=>$("#quickThought").focus(),60)}
 });
@@ -1937,6 +2406,7 @@ function renderFileDrawer(f,keepNote){
       <div class="ctrl">
         <label>Tags</label><input class="inp" id="fTags" value="${esc((f.tags||[]).join(", "))}" placeholder="comma-separated">
         <label>For items</label><input class="inp" id="fRelated" value="${esc((f.related||[]).join(", "))}" placeholder="item or experiment ids, e.g. N05, X02">
+        <label>On the map</label><div>${parentSelect(f)}</div>
       </div>
       <div class="sec"><h5>${ic("user","sm")}Description${micBtn("fDesc")}</h5>${mdView("fDesc",f.description,"field")}<textarea class="field${f.description?" hidden":""}" id="fDesc" rows="${rows(f.description,2,10)}" placeholder="What it is and why it matters for the project…">${esc(f.description)}</textarea></div>
       <div class="sec"><h5>${ic("file","sm")}${f.kind==="doc"?"Content":"Extracted text"}</h5>${content}</div>

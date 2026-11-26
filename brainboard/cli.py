@@ -32,6 +32,13 @@ Files and resources of a project (F ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis search "what did reviewer 2 ask about the threat model?"
   python3 brainboard/cli.py -p thesis context                 # the whole project as Markdown (--brief, --full)
 
+Research map of a project: questions, hypotheses, insights, directions (M ids work with show/set/note too)
+  python3 brainboard/cli.py -p thesis map                     # the tree, with progress per branch
+  python3 brainboard/cli.py -p thesis node-add "RQ1: does X hold under Y?" --kind question
+  python3 brainboard/cli.py -p thesis set X03 parent=M01       # hang an experiment (item, file, thought) under it
+  python3 brainboard/cli.py -p thesis node-add "Gain vanishes past 10k events" --kind insight --parent X03
+  python3 brainboard/cli.py -p thesis node-add "Try windowed replay" --kind direction --parent M04
+
 Paper library (shared by all projects; P ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis papers                  # list (all without -p); -q filters titles/tags
   python3 brainboard/cli.py paper-add arxiv:2401.12345 10.1145/3576915.3623100 --projects thesis
@@ -344,7 +351,15 @@ STATUS_ORDER = {"decide": 0, "doing": 1, "blocked": 2, "todo": 3, "done": 4, "sk
 OUTCOME_LABEL = {"worked": "worked", "inconclusive": "inconclusive", "didnt": "didn't work"}
 
 
+NODE_ICON = {"goal": "◎", "question": "?", "hypothesis": "~", "insight": "!", "direction": "→", "note": "·"}
+
+
 def line(it):
+    if it["id"].startswith("M") and "kind" in it:
+        st = "" if it["status"] == "open" or it["kind"] in ("insight", "note") else f" [{it['status']}]"
+        return f"{it['id']:<4} {it['kind']:<10} {it['title']}{st}" + (f" @{it['owner']}" if it.get("owner") else "")
+    if it["id"].startswith("T") and "text" in it:
+        return f"{it['id']:<4} thought    {library._first_line(it['text'])}" + (" (handled)" if it.get("done") else "")
     if it["id"].startswith("F") and "blob" in it:
         return f"{it['id']:<4} {it['kind']:<4} {'★ ' if it.get('pinned') else ''}{it['title']}{files._size(it)}" \
             + (f"  #{' #'.join(it['tags'])}" if it.get("tags") else "")
@@ -442,6 +457,13 @@ def cmd_list(a, data):
 
 
 def cmd_show(a, data):
+    if a.id.upper().startswith("T"):
+        it, coll = core._find(data.get("thoughts", []), a.id.upper()), "thoughts"
+        if a.json:
+            return print(json.dumps(it, indent=1, ensure_ascii=False))
+        print(f"{it['id']}  thought by {it['who']}, {it['at'][:16]}" + (" (handled)" if it.get("done") else "")
+              + (f"  under {it['parent']}" if it.get("parent") else "") + "\n" + wrap(it["text"]))
+        return
     it, coll = core._locate(data, a.id)
     if a.json:
         return print(json.dumps(it, indent=1, ensure_ascii=False))
@@ -454,12 +476,17 @@ def cmd_show(a, data):
             print(f"  {'text':<9} {it['chars']} characters  (file-text {it['id']}" + (" --pages 1-3)" if it.get("pages") else " --lines 1-80)"))
         if it.get("description"):
             print("\n  DESCRIPTION\n" + wrap(it["description"]))
-    for k in ("category", "kind", "location", "sources", "tex", "tags", "related", "started", "ended"):
+    for k in ("category", "kind" if coll != "nodes" else "-", "location", "sources", "tex", "tags", "related", "started", "ended"):
         if coll == "files":
             break
         if it.get(k):
             print(f"  {k:<9} {', '.join(it[k]) if isinstance(it[k], list) else it[k]}")
-    for k in ("anchor", "issue", "fix", "problem", "setup", "results"):
+    if it.get("parent"):
+        print(f"  {'under':<9} {it['parent']}")
+    kids = core.map_tree(data).get(it["id"], [])
+    if kids:
+        print(f"  {'below':<9} " + ", ".join(k["id"] for k in kids))
+    for k in ("body", "anchor", "issue", "fix", "problem", "setup", "results"):
         if it.get(k):
             print(f"\n  {k.upper()}\n" + wrap(it[k]))
     for n in it.get("notes", []):
@@ -467,6 +494,15 @@ def cmd_show(a, data):
 
 
 def cmd_set(a, data):
+    if a.id.upper().startswith("T"):   # thoughts: text, done, parent
+        f = {k: v for k, _, v in (kv.partition("=") for kv in a.pairs)}
+        bad = set(f) - {"text", "done", "parent"}
+        if bad:
+            raise ValueError(f"a thought takes text, done, parent (got {', '.join(sorted(bad))})")
+        if "done" in f:
+            f["done"] = f["done"].lower() in ("1", "true", "yes")
+        new = apply_op(a.slug, {"op": "thought_update", "id": a.id.upper(), "fields": f}, a.who)
+        return print(line(core._find(new["thoughts"], a.id.upper())))
     fields = {}
     for kv in a.pairs:
         k, _, v = kv.partition("=")
@@ -490,7 +526,7 @@ def cmd_add(a, data):
     f = {"title": a.title, "priority": a.priority}
     if a.cat:
         f["category"] = a.cat
-    for k in ("issue", "fix", "location", "owner"):
+    for k in ("issue", "fix", "location", "owner", "parent"):
         if getattr(a, k):
             f[k] = getattr(a, k)
     new = apply_op(a.slug, {"op": "add", "fields": f}, a.who)
@@ -498,7 +534,7 @@ def cmd_add(a, data):
 
 
 def cmd_thought(a, data):
-    apply_op(a.slug, {"op": "thought", "text": a.text}, a.who)
+    apply_op(a.slug, {"op": "thought", "text": a.text, **({"parent": a.parent} if a.parent else {})}, a.who)
     print("thought added")
 
 
@@ -515,7 +551,7 @@ def cmd_inbox(a, data):
     me, found = a.who, False
     frm = None if a.frm == "all" else set(a.frm.split(","))
     asks = lambda who: who != me and (frm is None or who in frm)
-    for it in data["items"] + data.get("experiments", []) + data.get("files", []):
+    for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []):
         notes = it.get("notes", [])
         mine = [k for k, n in enumerate(notes) if n["who"] == me]
         start = mine[-1] + 1 if mine else 0
@@ -553,11 +589,67 @@ def cmd_exp(a, data):
 def cmd_exp_add(a, data):
     f = {"title": a.title, "status": a.status}
     for k, v in (("problem", a.problem), ("setup", a.setup), ("location", a.where),
-                 ("related", a.related), ("owner", a.owner)):
+                 ("related", a.related), ("owner", a.owner), ("parent", a.parent)):
         if v:
             f[k] = v
     new = apply_op(a.slug, {"op": "add", "coll": "experiments", "fields": f}, a.who)
     print(line(new["experiments"][-1]))
+
+
+def cmd_map(a, data):
+    """The research map as an indented tree: what's asked, tried, learned and opened up, with progress per branch."""
+    kids = core.map_tree(data)
+    m = data["meta"]
+    root = core.map_progress(kids)
+    print(f"{m.get('icon') or ''} {m['title']}" + (f"  ({root}% of the mapped work done)" if root is not None else ""))
+    if not kids:
+        print("  (empty map: add a question with node-add, then hang experiments under it with set X.. parent=M..)")
+
+    def tag(r):
+        k = core.kind_of(r)
+        if k == "experiment":
+            return f"exp {r['status']}" + (f", {OUTCOME_LABEL[r['outcome']]}" if r.get("outcome") else "")
+        if k == "item":
+            return f"item {r['priority']} {r['status']} {r.get('progress', 0)}%"
+        if k == "thought":
+            return "thought" + (", handled" if r.get("done") else "")
+        if k == "file":
+            return r["kind"]
+        return k + ("" if r["status"] == "open" or k in ("insight", "note") else f", {r['status']}")
+
+    unsorted = [r for r in kids.get("", []) if r["id"][0] == "X"]
+    kids[""] = [r for r in kids.get("", []) if r["id"][0] != "X"]
+
+    def walk(pid, depth):
+        for r in kids.get(pid, []):
+            if a.open and not kids.get(r["id"]) and (r.get("done") or r.get("status") in ("done", "skip", "failed", "dropped")):
+                continue
+            title = r.get("title") or library._first_line(r.get("text", ""))
+            pr = core.map_progress(kids, r["id"])
+            print(f"{'  ' * depth}- {r['id']} [{tag(r)}] {title}" + (f"  ({pr}% below)" if pr is not None else ""))
+            if a.full and r.get("body"):
+                print(textwrap.indent(r["body"].strip(), "  " * depth + "    "))
+            walk(r["id"], depth + 1)
+    walk("", 1)
+    if a.open:
+        unsorted = [r for r in unsorted if r["status"] in ("planned", "running")]
+    if unsorted:
+        print(f"\n  Experiments not on a branch yet (`set X.. parent=M..`):")
+        kids["_u"] = unsorted
+        walk("_u", 2)
+    loose = [r for r in data["items"] if not r.get("parent") and r["status"] not in ("done", "skip")]
+    if loose and not a.open:
+        print(f"\n{len(loose)} open items aren't on the map (`set N.. parent=M..` places one).")
+
+
+def cmd_node_add(a, data):
+    f = {"title": a.title, "kind": a.kind}
+    for k, v in (("body", a.body), ("parent", a.parent), ("related", a.related), ("status", a.status),
+                 ("owner", a.owner), ("tags", a.tags)):
+        if v:
+            f[k] = v.replace("\\n", "\n") if k == "body" else v
+    new = apply_op(a.slug, {"op": "add", "coll": "nodes", "fields": f}, a.who)
+    print(line(new["nodes"][-1]) + (f"  (under {new['nodes'][-1]['parent']})" if new["nodes"][-1].get("parent") else ""))
 
 
 def cmd_summary(a, data):
@@ -1052,14 +1144,22 @@ def main():
     p = sub.add_parser("note"); p.add_argument("id"); p.add_argument("text")
     p = sub.add_parser("add"); p.add_argument("title"); p.add_argument("--cat")
     p.add_argument("--priority", default="P2"); p.add_argument("--issue"); p.add_argument("--fix")
-    p.add_argument("--location"); p.add_argument("--owner")
+    p.add_argument("--location"); p.add_argument("--owner"); p.add_argument("--parent", help="put it on the map under this id (M..)")
+    p = sub.add_parser("map", help="the project's research map: questions, hypotheses, experiments, insights, directions")
+    p.add_argument("--open", action="store_true", help="hide finished leaves"); p.add_argument("--full", action="store_true", help="with node bodies")
+    p = sub.add_parser("node-add", help="add a map node (question, hypothesis, insight, direction, goal, note)")
+    p.add_argument("title"); p.add_argument("--kind", default="question", choices=core.NODE_KINDS)
+    p.add_argument("--parent", help="the record it hangs under (M.., X.., N.., …); default the project itself")
+    p.add_argument("--body", help="Markdown: the detail (what exactly is asked, what was found and how sure)")
+    p.add_argument("--status", choices=core.NODE_STATUSES); p.add_argument("--related", help="other ids, comma-separated")
+    p.add_argument("--owner"); p.add_argument("--tags")
     p = sub.add_parser("exp", help="list experiments (show/set/note take X ids too)")
     p.add_argument("--status", help="planned,running,done,failed,dropped"); p.add_argument("--json", action="store_true")
     p = sub.add_parser("exp-add", help="add an experiment")
     p.add_argument("title"); p.add_argument("--status", default="planned", choices=core.EXP_STATUSES)
     p.add_argument("--problem", help="question / why"); p.add_argument("--setup", help="what is run, config, command")
     p.add_argument("--where", help="host, path, job id"); p.add_argument("--related", help="item ids, comma-separated")
-    p.add_argument("--owner")
+    p.add_argument("--owner"); p.add_argument("--parent", help="the map node it answers (M..), e.g. a question or hypothesis")
     p = sub.add_parser("files", help="list the project's files and resources (show/set/note take F ids too)")
     p.add_argument("--kind", help="file,link,doc"); p.add_argument("--tag"); p.add_argument("-q", help="filter titles, names, descriptions")
     p.add_argument("--json", action="store_true")
@@ -1133,7 +1233,7 @@ def main():
     p.add_argument("question"); p.add_argument("--topic", help="only this topic and its subtopics (C03)")
     p.add_argument("-n", type=int, default=8, help="how many papers (default 8)")
     p.add_argument("--full", action="store_true", help="include each paper's whole card"); p.add_argument("--json", action="store_true")
-    p = sub.add_parser("thought"); p.add_argument("text")
+    p = sub.add_parser("thought"); p.add_argument("text"); p.add_argument("--parent", help="also put it on the map under this id")
     p = sub.add_parser("thoughts"); p.add_argument("--all", action="store_true", help="include handled ones")
     a = ap.parse_args()
     name = a.cmd.replace("-", "_")

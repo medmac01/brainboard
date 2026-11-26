@@ -6,6 +6,10 @@ thoughts, activity). Every writer (web server, CLI, any agent) goes through
 apply_op(), which takes that project's file lock, re-reads the file, applies
 one operation, bumps `rev`, logs activity and writes atomically.
 
+Map nodes (M01, …: questions, hypotheses, insights, directions, goals, notes) live in `nodes`. Every record
+(item, experiment, file, thought, node) may have a `parent`: that tree is the project's research map, with the
+project itself as the root ("" = top level).
+
 Project files and resources (F01, …) keep their metadata in the board's `files` list; the bytes and their
 extracted text live in files/<slug>/<sha256 prefix>.<ext> and .text (see files.py).
 
@@ -40,13 +44,16 @@ STATUSES = ["todo", "doing", "decide", "blocked", "done", "skip"]
 PRIORITIES = ["P1", "P2", "P3"]
 ITEM_FIELDS = {
     "title", "category", "priority", "kind", "status", "progress", "owner",
-    "location", "anchor", "issue", "fix", "sources", "tex", "tags", "pinned",
+    "location", "anchor", "issue", "fix", "sources", "tex", "tags", "pinned", "parent",
 }
 EXP_STATUSES = ["planned", "running", "done", "failed", "dropped"]
 OUTCOMES = ["", "worked", "inconclusive", "didnt"]
-EXP_FIELDS = {"title", "status", "outcome", "owner", "problem", "setup", "location", "results", "related", "tags"}
+EXP_FIELDS = {"title", "status", "outcome", "owner", "problem", "setup", "location", "results", "related", "tags", "parent"}
+NODE_KINDS = ["question", "hypothesis", "insight", "direction", "goal", "note"]
+NODE_STATUSES = ["open", "active", "done", "dropped"]
+NODE_FIELDS = {"title", "kind", "status", "body", "owner", "related", "tags", "parent"}
 FILE_KINDS = ["file", "link", "doc"]
-FILE_FIELDS = {"title", "description", "tags", "related", "pinned"}
+FILE_FIELDS = {"title", "description", "tags", "related", "pinned", "parent"}
 META_FIELDS = {"title", "description", "icon", "color", "categories", "people", "archived"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 ACTIVITY_CAP = 500
@@ -81,7 +88,7 @@ def empty_board(title="My project", **meta):
          "created": now(), "updated": now(), "updated_by": "brainboard", "archived": False,
          "sources": {}, "categories": list(DEFAULT_CATEGORIES), "people": list(DEFAULT_PEOPLE)}
     m.update(meta)
-    return {"meta": m, "items": [], "experiments": [], "files": [], "thoughts": [], "activity": []}
+    return {"meta": m, "items": [], "experiments": [], "nodes": [], "files": [], "thoughts": [], "activity": []}
 
 
 def ensure_home():
@@ -193,9 +200,63 @@ def _exp_times(fields, ex):
         fields["ended"] = ""
 
 
+def _clean_node(fields):
+    bad = set(fields) - NODE_FIELDS
+    if bad:
+        raise ValueError(f"unknown map node field(s): {', '.join(sorted(bad))} (allowed: {', '.join(sorted(NODE_FIELDS))})")
+    f = dict(fields)
+    if "kind" in f and f["kind"] not in NODE_KINDS:
+        raise ValueError(f"node kind must be one of {NODE_KINDS}")
+    if "status" in f and f["status"] not in NODE_STATUSES:
+        raise ValueError(f"node status must be one of {NODE_STATUSES}")
+    for k in ("related", "tags"):
+        if k in f:
+            f[k] = _as_list(f[k])
+    if "related" in f:
+        f["related"] = [x.upper() for x in f["related"]]
+    if "title" in f:
+        f["title"] = str(f["title"] or "").strip()
+        if not f["title"]:
+            raise ValueError("a map node needs a title")
+    return f
+
+
+MAP_COLLS = ("nodes", "items", "experiments", "files", "thoughts")
+
+
+def _all_records(data):
+    for coll in MAP_COLLS:
+        yield from data.get(coll, [])
+
+
+def _check_parent(data, rid, parent):
+    """A parent must exist and must not sit below the record itself (no cycles). Returns the cleaned id."""
+    parent = str(parent or "").strip().upper()
+    if parent in ("", "ROOT", "-"):
+        return ""
+    by = {r["id"]: r for r in _all_records(data)}
+    if parent not in by:
+        raise KeyError(f"no such parent: {parent}")
+    p, seen = parent, set()
+    while p and p not in seen:
+        if p == rid:
+            raise ValueError(f"{parent} sits under {rid}; can't put {rid} below it")
+        seen.add(p)
+        p = by[p].get("parent", "") if p in by else ""
+    return parent
+
+
+def _reparent_children(data, gone):
+    """When a record is deleted, its children move up to its own parent."""
+    up = gone.get("parent", "")
+    for r in _all_records(data):
+        if r.get("parent") == gone["id"]:
+            r["parent"] = up
+
+
 def _locate(data, id_):
-    """Find an item, experiment or file by id. Returns (record, collection name)."""
-    for coll in ("items", "experiments", "files"):
+    """Find an item, experiment, map node or file by id. Returns (record, collection name)."""
+    for coll in ("items", "experiments", "nodes", "files"):
         for x in data.setdefault(coll, []):
             if x["id"] == id_:
                 return x, coll
@@ -291,7 +352,19 @@ def apply_op(slug, op, who="me"):
         items, thoughts = data["items"], data.setdefault("thoughts", [])
         exps = data.setdefault("experiments", [])
         files = data.setdefault("files", [])
-        if kind == "update" and _locate(data, op["id"])[1] == "files":
+        nodes = data.setdefault("nodes", [])
+        if kind in ("update", "add") and "parent" in (op.get("fields") or {}):
+            op = dict(op, fields=dict(op["fields"], parent=_check_parent(data, op.get("id", ""), op["fields"]["parent"])))
+        if kind == "update" and _locate(data, op["id"])[1] == "nodes":
+            nd = _find(nodes, op["id"])
+            fields = _clean_node(dict(op["fields"]))
+            changed = {k: v for k, v in fields.items() if nd.get(k) != v}
+            if not changed:
+                return data
+            nd.update(changed)
+            nd["updated"] = now()
+            _log(data, who, _describe(changed), nd["id"])
+        elif kind == "update" and _locate(data, op["id"])[1] == "files":
             fl = _find(files, op["id"])
             fields = _clean_file(dict(op["fields"]))
             changed = {k: v for k, v in fields.items() if fl.get(k) != v}
@@ -325,6 +398,16 @@ def apply_op(slug, op, who="me"):
             it.update(changed)
             it["updated"] = now()
             _log(data, who, _describe(changed), it["id"])
+        elif kind == "add" and op.get("coll") == "nodes":
+            fields = _clean_node(dict(op["fields"]))
+            if not fields.get("title"):
+                raise ValueError("a map node needs a title")
+            nd = {"id": _next_id(nodes, "M"), "kind": "question", "title": "", "status": "open", "body": "", "owner": "",
+                  "parent": "", "related": [], "tags": [], "notes": [], "by": who, "created": now(), "updated": now()}
+            nd.update(fields)
+            nodes.append(nd)
+            last = nd["id"]
+            _log(data, who, f"added {nd['kind']} “{nd['title']}”", nd["id"])
         elif kind == "add" and op.get("coll") == "experiments":
             fields = _clean_exp(dict(op["fields"]))
             ex = {"id": _next_id(exps, "X"), "title": "", "status": "planned", "outcome": "", "owner": "",
@@ -333,6 +416,7 @@ def apply_op(slug, op, who="me"):
             _exp_times(fields, ex)
             ex.update(fields)
             exps.append(ex)
+            last = ex["id"]
             _log(data, who, f"added experiment “{ex['title']}”", ex["id"])
         elif kind == "add":
             fields = _clean_fields(dict(op["fields"]))
@@ -344,6 +428,7 @@ def apply_op(slug, op, who="me"):
             }
             it.update(fields)
             items.append(it)
+            last = it["id"]
             _log(data, who, f"added “{it['title']}”", it["id"])
         elif kind == "file_add":  # files.py writes the bytes first, then records them here
             f = dict(op["record"])
@@ -352,7 +437,9 @@ def apply_op(slug, op, who="me"):
             f.update(_clean_file({k: f[k] for k in FILE_FIELDS if k in f}))
             fl = {"id": _next_id(files, "F"), "kind": "file", "title": "", "name": "", "description": "", "url": "",
                   "mime": "", "size": 0, "sha256": "", "blob": "", "pages": 0, "lines": 0, "chars": 0, "tags": [], "related": [],
-                  "pinned": False, "notes": [], "by": who, "added": now(), "updated": now()}
+                  "pinned": False, "parent": "", "notes": [], "by": who, "added": now(), "updated": now()}
+            if f.get("parent"):
+                f["parent"] = _check_parent(data, "", f["parent"])
             fl.update({k: v for k, v in f.items() if k in fl and k not in ("id", "notes", "added", "updated")})
             files.append(fl)
             last = fl["id"]
@@ -367,6 +454,7 @@ def apply_op(slug, op, who="me"):
         elif kind == "delete":
             it, coll = _locate(data, op["id"])
             data[coll].remove(it)
+            _reparent_children(data, it)
             if coll == "files":
                 _trash_blob(slug, data, it)
             _log(data, who, f"deleted “{it['title']}”", it["id"])
@@ -383,13 +471,21 @@ def apply_op(slug, op, who="me"):
             if not text:
                 raise ValueError("empty thought")
             th = {"id": _next_id(thoughts, "T"), "who": who, "at": now(), "text": text, "done": False}
+            if op.get("parent"):
+                th["parent"] = _check_parent(data, th["id"], op["parent"])
             thoughts.insert(0, th)
+            last = th["id"]
             _log(data, who, "new thought: " + (text[:80] + "…" if len(text) > 80 else text))
         elif kind == "thought_update":
             th = _find(thoughts, op["id"])
-            th.update({k: v for k, v in op["fields"].items() if k in ("text", "done")})
+            f = {k: v for k, v in op["fields"].items() if k in ("text", "done", "parent")}
+            if "parent" in f:
+                f["parent"] = _check_parent(data, th["id"], f["parent"])
+            th.update(f)
         elif kind == "thought_delete":
-            thoughts.remove(_find(thoughts, op["id"]))
+            th = _find(thoughts, op["id"])
+            thoughts.remove(th)
+            _reparent_children(data, th)
         elif kind == "meta":
             fields = _clean_meta(op["fields"])
             changed = {k: v for k, v in fields.items() if data["meta"].get(k) != v}
@@ -444,8 +540,11 @@ def stats(data):
     pct = sum(w[i["priority"]] * (100 if i["status"] == "done" else i.get("progress", 0)) for i in live) / tot
     by = {s: sum(1 for i in data["items"] if i["status"] == s) for s in STATUSES}
     ex = {s: sum(1 for x in data.get("experiments", []) if x["status"] == s) for s in EXP_STATUSES}
+    nodes = data.get("nodes", [])
+    nk = {k: sum(1 for n in nodes if n["kind"] == k and n["status"] in ("open", "active")) for k in NODE_KINDS}
+    nk["insight"] = sum(1 for n in nodes if n["kind"] == "insight" and n["status"] != "dropped")
     return {"percent": round(pct, 1), "counts": by, "total": len(data["items"]), "experiments": ex,
-            "files": len(data.get("files", [])), "open_thoughts": sum(1 for t in data.get("thoughts", []) if not t.get("done"))}
+            "map": nk, "files": len(data.get("files", [])), "open_thoughts": sum(1 for t in data.get("thoughts", []) if not t.get("done"))}
 
 
 def summary(slug):
@@ -490,3 +589,49 @@ def index_version():
         except OSError:
             pass
     return h.hexdigest()[:16]
+
+
+# ---------- the research map (a tree over every record, rooted at the project) ----------
+
+def kind_of(r):
+    """What a record is on the map: a node kind, or item/experiment/file/thought."""
+    return r.get("kind") if r["id"][0] == "M" else {"N": "item", "E": "item", "X": "experiment", "F": "file", "T": "thought"}.get(r["id"][0], "item")
+
+
+def _work(r):
+    """How finished one record is (0-100), or None when it isn't work (insights, notes, files, thoughts)."""
+    k = kind_of(r)
+    if k == "item":
+        return None if r["status"] == "skip" else (100 if r["status"] == "done" else r.get("progress", 0))
+    if k == "experiment":
+        return None if r["status"] == "dropped" else {"planned": 0, "running": 50}.get(r["status"], 100)
+    if k in ("question", "hypothesis", "direction", "goal"):
+        return None if r["status"] == "dropped" else {"open": 0, "active": 50, "done": 100}[r["status"]]
+    return None
+
+
+def map_tree(data):
+    """Children by parent id ("" = the project), map members only: map nodes, plus every experiment, plus items,
+    files and thoughts that were given a parent. A parent that no longer exists counts as the top level."""
+    recs = [r for r in _all_records(data) if r["id"][0] in "MX" or r.get("parent")]
+    ids = {r["id"] for r in recs}
+    kids = {}
+    for r in recs:
+        p = r.get("parent", "")
+        kids.setdefault(p if p in ids else "", []).append(r)
+    order = {k: i for i, k in enumerate(["goal", "question", "hypothesis", "experiment", "item", "insight", "direction", "note", "file", "thought"])}
+    for v in kids.values():
+        v.sort(key=lambda r: (order.get(kind_of(r), 9), r.get("created") or r.get("at") or r.get("added") or "", r["id"]))
+    return kids
+
+
+def map_progress(kids, rid=""):
+    """Mean completion of the work below a record (itself excluded), or None when there's none."""
+    vals, stack = [], list(kids.get(rid, []))
+    while stack:
+        r = stack.pop()
+        w = _work(r)
+        if w is not None:
+            vals.append(w)
+        stack += kids.get(r["id"], [])
+    return round(sum(vals) / len(vals)) if vals else None

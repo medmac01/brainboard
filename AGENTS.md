@@ -25,6 +25,9 @@ Read open thoughts: project-specific rules (e.g. changelog conventions) live on 
 - New issue? `add "title" --cat "<category>" --priority P1 --issue "…"`.
 - Running a side experiment (rerun, ablation, tweak)? `exp-add "title" --problem … --setup … --where … --related E05`,
   then `set X01 status=running`, and at the end `set X01 status=done outcome=worked results="…"`.
+- The research map (`map`; nodes are `M01`…: questions, hypotheses, insights, directions, goals, notes) is the project
+  as a mind map. Hang experiments under the question they answer (`--parent M02`), and when one finishes add what it
+  found (`node-add "…" --kind insight --parent X01`) and what that opens up (`--kind direction`).
 
 Statuses: `todo doing decide blocked done skip` · Priorities: `P1 P2 P3`.
 Prefer the CLI to editing the JSON by hand: it locks the file, logs activity and bumps `rev`.
