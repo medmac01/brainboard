@@ -4,6 +4,13 @@
 Works on a local data directory, or on a remote server when a URL is configured:
   BRAINBOARD_URL=http://host:2001 BRAINBOARD_PASSWORD=… python3 brainboard/cli.py projects
 or run `cli.py config --url http://host:2001` once (writes ~/.config/brainboard/config.json, chmod 600).
+With accounts on the server, sign in as yours: `cli.py config --url http://host:2001 --user alice`
+(or BRAINBOARD_USER); without a user the password is the original (admin) workspace's.
+
+Accounts (each one a separate workspace; run these on the server host, against its data directory)
+  python3 brainboard/cli.py account-add alice              # asks for a password; --admin shares the original workspace
+  python3 brainboard/cli.py accounts                       # account-passwd NAME · account-delete NAME
+  python3 brainboard/cli.py -p thesis project-set members=alice,bob   # let them open and edit a project
 
 Which project? First match wins: -p/--project, $BRAINBOARD_PROJECT, a `.brainboard` file in this
 directory or a parent (one line: the slug), the config default (`cli.py use SLUG`), or the only
@@ -89,6 +96,7 @@ def _read_config():
 CFG = _read_config()
 URL = os.environ.get("BRAINBOARD_URL", CFG.get("url", "")).rstrip("/")
 PASSWORD = os.environ.get("BRAINBOARD_PASSWORD", CFG.get("password", ""))
+USER = os.environ.get("BRAINBOARD_USER", CFG.get("user", "")) or "cli"
 WHO = os.environ.get("BRAINBOARD_WHO") or os.environ.get("TRACKER_WHO") or CFG.get("who", "claude")
 
 
@@ -106,7 +114,7 @@ def _http(path, body=None, raw=None, ctype="application/json", timeout=20, parse
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
     req = urllib.request.Request(URL + path, data=data, headers=dict(headers or {}, **{"Content-Type": ctype}))
     if PASSWORD:
-        req.add_header("Authorization", "Basic " + base64.b64encode(f"cli:{PASSWORD}".encode()).decode())
+        req.add_header("Authorization", "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode())
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r) if parse else r.read()
@@ -430,9 +438,14 @@ def cmd_config(a):
             cfg["password"] = pw
         else:
             cfg.pop("password", None)
+    if a.user is not None:
+        if a.user:
+            cfg["user"] = a.user.lower()
+        else:
+            cfg.pop("user", None)
     if a.set_who:
         cfg["who"] = a.set_who
-    if a.url is not None or a.set_who:
+    if a.url is not None or a.set_who or a.user is not None:
         _write_config(cfg)
     shown = {k: ("••••" if k == "password" else v) for k, v in cfg.items()}
     print(f"{CONFIG}: {json.dumps(shown)}")
@@ -1112,7 +1125,54 @@ def lib_route(a):
 GLOBAL_CMDS = {"projects", "project_add", "use", "config", "papers", "paper_add", "paper_set", "paper_card",
                "paper_text", "paper_refresh", "paper_pdf", "paper_attach", "paper_delete", "grep", "bib",
                "ideas", "idea_add", "idea_promote", "topics", "topic_add", "topic_papers", "topic_context",
-               "topic_delete", "find"}
+               "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete"}
+
+
+# ---------- accounts (local only: they are managed on the server host) ----------
+
+def _accounts():
+    if URL:
+        raise ValueError("accounts are managed on the server host: run this there, without BRAINBOARD_URL")
+    import accounts
+    return accounts
+
+
+def _new_password(name):
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\n")
+    pw = getpass.getpass(f"Password for {name}: ")
+    if pw != getpass.getpass("Again: "):
+        raise ValueError("the passwords don't match")
+    return pw
+
+
+def cmd_accounts(a):
+    acc = _accounts()
+    rows = acc.listing()
+    for u in rows:
+        print(f"{u['name']:<20} {'admin (original workspace)' if u['admin'] else 'own workspace':<28} since {u['created'][:10]}")
+    if not rows:
+        print("no accounts yet (the shared BRAINBOARD_PASSWORD signs in to the original workspace); add one with account-add")
+
+
+def cmd_account_add(a):
+    acc = _accounts()
+    acc.add(a.name, _new_password(a.name), a.admin)
+    print(f"added {a.name.lower()}: " + ("admin, sees the original workspace" if a.admin else
+          "a separate workspace; share a project with  project-set members=" + a.name.lower())
+          + "\nThe running server picks it up on the next request.")
+
+
+def cmd_account_passwd(a):
+    acc = _accounts()
+    acc.set_password(a.name.lower(), _new_password(a.name))
+    print(f"password changed for {a.name.lower()}")
+
+
+def cmd_account_delete(a):
+    acc = _accounts()
+    acc.delete(a.name.lower())
+    print(f"removed {a.name.lower()}; what it made stays on disk (owner {a.name.lower()!r})")
 
 
 def main():
@@ -1126,12 +1186,19 @@ def main():
     p.add_argument("title"); p.add_argument("--slug"); p.add_argument("--desc"); p.add_argument("--icon")
     p.add_argument("--color", help="#rrggbb"); p.add_argument("--cats", help="comma-separated categories")
     p.add_argument("--people", help="comma-separated people/agents")
-    p = sub.add_parser("project-set", help="edit project fields: title description icon color categories people archived")
+    p = sub.add_parser("project-set", help="edit project fields: title description icon color categories people archived members")
     p.add_argument("pairs", nargs="+", metavar="field=value")
     p = sub.add_parser("use", help="set the default project in your config")
     p.add_argument("slug")
     p = sub.add_parser("config", help="show or set url/password/who in your config")
     p.add_argument("--url"); p.add_argument("--who", dest="set_who")
+    p.add_argument("--user", help="your account on the server ('' to sign in with the shared password)")
+    p = sub.add_parser("accounts", help="list accounts (local data directory only)")
+    p = sub.add_parser("account-add", help="create an account: a separate workspace (local only; asks for a password)")
+    p.add_argument("name"); p.add_argument("--admin", action="store_true", help="shares the original workspace")
+    p = sub.add_parser("account-passwd", help="set an account's password (local only)"); p.add_argument("name")
+    p = sub.add_parser("account-delete", help="remove an account; its projects and papers stay on disk (local only)")
+    p.add_argument("name")
     p = sub.add_parser("summary")
     p = sub.add_parser("inbox", help="notes and thoughts waiting for you")
     p.add_argument("--from", dest="frm", default=CFG.get("human", "me"),

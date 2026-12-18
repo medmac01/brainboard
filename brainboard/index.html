@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="brainboard">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>brainboard</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b5bd6'/%3E%3Crect x='7' y='8' width='5' height='16' rx='2' fill='white'/%3E%3Crect x='14' y='8' width='5' height='10' rx='2' fill='white' opacity='.8'/%3E%3Crect x='21' y='8' width='4' height='6' rx='2' fill='white' opacity='.6'/%3E%3C/svg%3E">
 <style>
@@ -81,6 +87,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .live{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px;margin-right:4px}
 .live .dot{background:var(--done);box-shadow:0 0 0 3px color-mix(in srgb,var(--done) 22%,transparent)}
 .live.off .dot{background:var(--p1);box-shadow:none}
+.userchip{font-size:12px;color:var(--ink2);border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin-right:4px;white-space:nowrap}
 nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-bottom:-1px}
 nav button{border:0;background:none;padding:9px 12px;border-bottom:2px solid transparent;color:var(--ink2);font-weight:550;white-space:nowrap;display:flex;align-items:center;gap:7px}
 nav button:hover{color:var(--ink)}
@@ -541,7 +548,7 @@ body.in-project .proj-only{display:flex}
 .mapbar .searchbox{flex:0 1 220px;min-width:150px}
 .mapbar .search{padding-top:5px;padding-bottom:5px;font-size:13px}
 .mapbar label.tog{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--ink2);cursor:pointer}
-.mapvp{position:relative;height:max(480px,calc(100vh - 250px));overflow:hidden;cursor:grab;touch-action:none;
+.mapvp{position:relative;height:max(480px,calc(100vh - 250px));height:max(480px,calc(100dvh - 250px));overflow:hidden;cursor:grab;touch-action:none;
   background-color:var(--panel);background-image:radial-gradient(circle,var(--line) 1px,transparent 1.2px);background-size:22px 22px}
 .mapvp.panning{cursor:grabbing}
 .mapcv{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -605,7 +612,32 @@ body.in-project .proj-only{display:flex}
 .kidrow:hover{background:var(--panel2)}
 .kidrow .ic{color:var(--kc)}
 .kidrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:640px){.mlegend{display:none}.mapvp{height:calc(100vh - 230px)}}
+@media (max-width:640px){.mlegend{display:none}.mapvp{height:calc(100vh - 230px);height:calc(100dvh - 230px)}}
+
+/* touch screens and the installed (Home Screen) app */
+header{padding-top:env(safe-area-inset-top)}
+.wrap{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+@media (max-width:640px){.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
+main.wrap{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.drawer{padding-top:env(safe-area-inset-top);padding-right:env(safe-area-inset-right)}
+.dbody{padding-bottom:calc(30px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+.mnode,.mroot,.bcard,.icard{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,a,.row,.bcard,.icard,.pcard{touch-action:manipulation}
+@media (hover:none),(pointer:coarse){
+  /* nothing may depend on hover */
+  .th .acts,.cmsg .acts,.mknob{opacity:1}
+  .bcard:hover,.icard:hover,.pcard:hover{transform:none}
+  /* Safari zooms the page when a field under 16px gets focus */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea:not(.dtitle){font-size:16px!important}
+  .iconbtn{width:40px;height:40px}
+  .btn.small,.pill,.mic,.ghost{min-height:36px}
+  .menu a,.menu button{padding-top:10px;padding-bottom:10px}
+  /* bigger targets, same look; they grow away from the card so they don't take its taps */
+  .mknob::after{content:"";position:absolute;inset:-9px}
+  .mknob.r::after{left:4px;right:-14px}.mknob.l::after{right:4px;left:-14px}
+  .mknob.add::after{inset:4px -9px -14px}
+}
 </style>
 </head>
 <body>
@@ -685,6 +717,7 @@ body.in-project .proj-only{display:flex}
       <div class="spacer"></div>
       <div class="counts proj-only" id="counts"></div>
       <div class="tools">
+        <span class="userchip" id="userChip" hidden title="Signed in as this account"></span>
         <span class="live" id="live"><span class="dot"></span><span id="liveTxt">live</span></span>
         <a class="iconbtn" href="#/library" id="libBtn" title="Paper library"><svg class="ic"><use href="#i-book"/></svg></a>
         <a class="iconbtn" href="#/help" title="How this works"><svg class="ic"><use href="#i-help"/></svg></a>
@@ -964,7 +997,9 @@ const TEMPLATES = {
   personal:{label:"Personal",cats:["Inbox","Health","Errands","Learning","Admin"]},
 };
 const TABS = ["focus","map","items","board","experiments","files","papers","thoughts","activity","settings"];
-const ME = "me";
+const ME = "me";   // the server signs a person's own edits with their account name
+let ACCT = {user:"me", admin:true, accounts:[]};   // who is signed in (from /api/config)
+const ownsProject = m => (m.owner||"") === (ACCT.admin ? "" : ACCT.user);
 let P = [], pVersion = null;          // project list (home)
 let cur = null, S = null, version = null, openId = null, pendingRefresh = false, view = "home";
 const ui = load("ui",{tab:{},pri:"",status:"open",owner:"",cat:"",closed:{},archived:false,xst:"",lib:{read:"",proj:"",tag:"",sort:"added",tab:"papers",iproj:"",shelved:false}});
@@ -1533,21 +1568,38 @@ $("#mapAdd").addEventListener("keydown",e=>{
 });
 $("#mapAdd").addEventListener("change",e=>{ if(e.target.id==="maPick"&&e.target.value){ const pid=mapAddFor||""; setParent(e.target.value,pid).then(()=>{ if(mapAddFor!==null) openAdd(pid) }) } });
 /* pan, zoom, select, drag a node onto another to move it there */
-let mdrag=null;
+let mdrag=null, mpinch=null, mtap=null;
+function mapTap(id){
+  if(id==="") return;
+  if(id==="_U"){ (ui.mapShut=ui.mapShut||{})[cur+"/_U"]=!mshut("_U"); persist(); renderMap(); return }
+  mapSel=id; openDrawer(id); renderMap();
+}
+const mptr=new Map();   // fingers on the map
+const mspan=()=>{ const [a,b]=[...mptr.values()], v=$("#mapVp").getBoundingClientRect(); return {d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)), x:(a.x+b.x)/2-v.left, y:(a.y+b.y)/2-v.top} };
+function mdragCancel(){ const d=mdrag; mdrag=null; if(!d) return; clearTimeout(d.hold); d.ghost?.remove(); d.el?.classList.remove("dragging");
+  $("#mapVp").classList.remove("panning"); document.querySelectorAll("#mapCv .target").forEach(x=>x.classList.remove("target")) }
 $("#mapVp").addEventListener("wheel",e=>{ if(!mview()) return; e.preventDefault();
   if(e.ctrlKey||e.metaKey){ const v=$("#mapVp").getBoundingClientRect(); mapZoom(Math.exp(-e.deltaY*.01),e.clientX-v.left,e.clientY-v.top) }
   else { const v=mview(); v.x-=e.deltaX; v.y-=e.deltaY; mapApply(); mapSave() } },{passive:false});
 $("#mapVp").addEventListener("pointerdown",e=>{
   if(e.button!==0||e.target.closest(".mctl,.mknob,.mlegend")) return;
+  const touch=e.pointerType==="touch"; mtap=null;
+  if(touch){ mptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(mptr.size>1){ mdragCancel(); closeAdd(); mpinch=mptr.size===2?mspan():null; return } }
   const n=e.target.closest("[data-mid]");
-  mdrag={id:n?n.dataset.mid:null, el:n, x:e.clientX, y:e.clientY, moved:false, v:{...mview()}};
+  mdrag={touch,id:n?n.dataset.mid:null, el:n, x:e.clientX, y:e.clientY, moved:false, v:{...mview()}};
   if(!n) $("#mapVp").classList.add("panning");
+  // with a finger, dragging a card pans the map; hold it first to pick the card up
+  else if(touch&&n.dataset.mid&&n.dataset.mid!=="_U"){ const d=mdrag; d.hold=setTimeout(()=>{ d.armed=true; d.el.classList.add("dragging") },350) }
   if(mapAddFor!==null&&!n) closeAdd();
 });
 window.addEventListener("pointermove",e=>{
+  if(mptr.has(e.pointerId)) mptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(mpinch&&mptr.size===2){ const p=mspan(), v=mview(); v.x+=p.x-mpinch.x; v.y+=p.y-mpinch.y; mapZoom(p.d/mpinch.d,p.x,p.y); mpinch=p; return }
   if(!mdrag) return;
   const dx=e.clientX-mdrag.x, dy=e.clientY-mdrag.y;
-  if(!mdrag.moved&&Math.hypot(dx,dy)<5) return;
+  if(!mdrag.moved&&Math.hypot(dx,dy)<(mdrag.touch?10:5)) return;
+  if(mdrag.touch&&mdrag.id!=null&&!mdrag.armed){ clearTimeout(mdrag.hold); mdrag.id=null }
   if(!mdrag.id){ mdrag.moved=true; const v=mview(); v.x=mdrag.v.x+dx; v.y=mdrag.v.y+dy; mapApply(); return }
   if(mdrag.id==="_U"||mdrag.id==="") return;
   if(!mdrag.moved){ mdrag.moved=true; mdrag.el.classList.add("dragging"); const g=mdrag.el.cloneNode(true); g.classList.add("mghost"); g.classList.remove("dragging","msel");
@@ -1558,8 +1610,11 @@ window.addEventListener("pointermove",e=>{
   document.querySelectorAll("#mapCv .target").forEach(x=>x!==t&&x.classList.remove("target"));
   if(ok) t.classList.add("target"); mdrag.target=ok?tid:null;
 });
+window.addEventListener("pointercancel",e=>{ mptr.delete(e.pointerId); if(mpinch&&mptr.size<2){ mpinch=null; mapSave() } mdragCancel() });
 window.addEventListener("pointerup",e=>{
-  if(!mdrag) return; const d=mdrag; mdrag=null;
+  mptr.delete(e.pointerId);
+  if(mpinch){ if(mptr.size<2){ mpinch=null; mapSave() } return }
+  if(!mdrag) return; const d=mdrag; mdrag=null; clearTimeout(d.hold);
   $("#mapVp").classList.remove("panning");
   if(!d.id&&d.moved){ mapSave(); return }
   if(d.ghost){ d.ghost.remove(); d.el.classList.remove("dragging"); document.querySelectorAll("#mapCv .target").forEach(x=>x.classList.remove("target"));
@@ -1567,12 +1622,14 @@ window.addEventListener("pointerup",e=>{
     if(d.target!=null&&cur_&&(cur_.parent||"")!==(d.target==="_U"?"":d.target)) setParent(d.id,d.target==="_U"?"":d.target);
     else renderMap(); return }
   if(d.moved||d.id==null) { if(d.id==null&&!d.moved){ mapSel=null; document.querySelectorAll("#mapCv .msel").forEach(x=>x.classList.remove("msel")) } return }
-  if(d.id==="_U"||d.id===""){ if(d.id==="_U"){ (ui.mapShut=ui.mapShut||{})[cur+"/_U"]=!mshut("_U"); persist(); renderMap() } return }
-  mapSel=d.id; openDrawer(d.id); renderMap();
+  // a finger's click comes after pointerup: opening the drawer now would let that click hit the scrim and close it
+  if(d.touch){ d.el.classList.remove("dragging"); mtap=d.id; return }
+  mapTap(d.id);
 });
 $("#mapVp").addEventListener("click",e=>{
   const z=e.target.closest("[data-mz]"); if(z){ const f=+z.dataset.mz; f?mapZoom(f>0?1.25:.8):mapFit(true); return }
-  const k=e.target.closest("[data-mk]"); if(!k) return;
+  const k=e.target.closest("[data-mk]"), tap=mtap; mtap=null;
+  if(!k){ if(tap!=null) mapTap(tap); return }
   const id=k.closest("[data-mid]").dataset.mid;
   if(k.dataset.mk==="toggle"){ ui.mapShut=ui.mapShut||{}; ui.mapShut[cur+"/"+id]=!mshut(id); persist(); renderMap() }
   else { mapSel=id||null; openAdd(id) }
@@ -1691,6 +1748,9 @@ function renderSettings(){
       <label>Color</label><div class="swatches" id="sColors">${swatches(draft.color)}</div>
       <label for="sCats">Categories</label><div><textarea class="inp" id="sCats" rows="5">${esc((m.categories||[]).join("\n"))}</textarea><div class="hint">One per line. New items go into the first one.</div></div>
       <label for="sPeople">People & agents</label><div><input class="inp" id="sPeople" value="${esc((m.people||[]).join(", "))}"><div class="hint">Comma-separated; these are the owners you can assign. Agents sign as their name (e.g. claude, codex).</div></div>
+      ${ACCT.accounts.length?`<label for="sMembers">Shared with</label><div>${ownsProject(m)
+        ?`<input class="inp" id="sMembers" value="${esc((m.members||[]).join(", "))}" placeholder="nobody"><div class="hint">Accounts that can open and edit this project, comma-separated (${esc(ACCT.accounts.filter(a=>a!==ACCT.user).join(", ")||"no other accounts yet")}). They also see the papers tagged with it.</div>`
+        :`<div style="padding-top:6px">Shared with you by <b>${esc(m.owner||"the admin workspace")}</b>${(m.members||[]).length>1?` (also ${esc(m.members.filter(x=>x!==ACCT.user).join(", "))})`:""}</div>`}</div>`:""}
       <label></label><div><button class="btn primary" id="sSave">${ic("check","sm")}Save changes</button></div>
     </div></div>
     <div class="card"><h2>${ic("bot","sm")}Agents</h2>
@@ -1723,6 +1783,7 @@ $("#tab-settings").addEventListener("click",async e=>{
   pickerClick(e,$("#tab-settings"),draft);
   if(e.target.closest("#sSave")){
     const f={title:$("#sTitle").value,description:$("#sDesc").value,icon:draft.icon,color:draft.color,categories:$("#sCats").value,people:$("#sPeople").value};
+    if($("#sMembers")) f.members=$("#sMembers").value;
     document.activeElement.blur(); await api({op:"meta",fields:f}); toast("Project saved");
   }
   if(e.target.closest("#sArchive")){ const a=!S.meta.archived; await api({op:"meta",fields:{archived:a}}); toast(a?"Archived":"Unarchived","archive"); }
@@ -1938,6 +1999,8 @@ function insertTranscript(target,text){
 }
 $("#voiceFile").onchange=e=>{const f=e.target.files[0]; if(f) sendAudio(f,e.target.dataset.target)};
 fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(c=>{document.body.classList.toggle("voice",!!c.voice);httpsPort=c.https_port||0;
+  ACCT={user:c.user||"me", admin:c.admin!==false, accounts:c.accounts||[]};
+  if(ACCT.accounts.length){ const u=$("#userChip"); u.textContent=ACCT.user; u.hidden=false; if(view==="project"&&S&&curTab()==="settings") renderSettings() }
   chatOn=!!c.chat; $("#chatTabBtn").style.display=chatOn?"":"none"; document.body.classList.toggle("chaton",chatOn); if(chatOn&&view==="library") renderLibrary()}).catch(()=>{});
 
 /* ---------- events ---------- */
@@ -2042,7 +2105,7 @@ $("#fOwner").onchange=e=>{ui.owner=e.target.value;persist();renderItems()};
 $("#fCat").onchange=e=>{ui.cat=e.target.value;persist();renderItems()};
 $("#addItem").onclick=async()=>{const t=prompt("Title of the new item:");if(!t)return;await api({op:"add",fields:Object.assign({title:t,priority:ui.pri||"P2"},ui.cat?{category:ui.cat}:{})});openDrawer(S.items[S.items.length-1].id)};
 function isDark(){const r=document.documentElement;return r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches}
-function syncThemeIcon(){$("#themeIc").setAttribute("href",isDark()?"#i-sun":"#i-moon")}
+function syncThemeIcon(){document.querySelector("meta[name=theme-color]").content=isDark()?"#141412":"#f6f5f2";$("#themeIc").setAttribute("href",isDark()?"#i-sun":"#i-moon")}
 $("#themeBtn").onclick=()=>{const r=document.documentElement;r.dataset.theme=isDark()?"light":"dark";try{localStorage.setItem("bb.theme",r.dataset.theme)}catch(e){};syncThemeIcon()};
 try{const th=localStorage.getItem("bb.theme");if(th)document.documentElement.dataset.theme=th}catch(e){}
 syncThemeIcon();

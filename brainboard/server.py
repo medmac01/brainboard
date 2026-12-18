@@ -8,7 +8,9 @@ Environment
   BRAINBOARD_HOME      data directory (default ./data); one file per project in projects/<slug>.json
   BRAINBOARD_DATA      legacy single-board file; its directory becomes the home and the board is
                        migrated into the first project
-  BRAINBOARD_PASSWORD  enables HTTP Basic auth (any username). Required off localhost.
+  BRAINBOARD_PASSWORD  enables HTTP Basic auth (any username): the original, admin workspace.
+                       Accounts (accounts.py; `cli.py account-add NAME` on this host) sign in with their own
+                       username and password and each get a separate workspace. One of the two is required off localhost.
   BRAINBOARD_TLS_PORT  also serve HTTPS on this port (browsers only allow the microphone on HTTPS or
                        localhost); needs BRAINBOARD_TLS_CERT and BRAINBOARD_TLS_KEY (PEM files)
   BRAINBOARD_ASR_URL   speech-to-text endpoint for voice input, OpenAI transcription API shape, e.g.
@@ -48,12 +50,13 @@ API
   POST /api/chats/K01/send {text, model}   → text/event-stream of the agent's steps and answer
   POST /api/chats/K01 {op: "update", fields} | {op: "delete"}
   GET  /api/library/bib?ids=P01,P02  (or ?project=slug, or nothing for all) → BibTeX
-  GET  /api/config                   {"voice": bool, "asr_model": …}
+  GET  /api/config                   {"voice": bool, "asr_model": …, "user", "signer", "admin", "accounts": [names]}
+Every route only sees the signed-in account's workspace: its projects (plus those it is a member of), and its
+papers, ideas, topics and chats (plus papers and ideas tagged with a project it can see).
   POST /api/transcribe               raw audio body (Content-Type: audio/…) → {"text": …}
 """
 import argparse
 import base64
-import hmac
 import json
 import os
 import re
@@ -72,8 +75,17 @@ import core  # noqa: E402
 import files  # noqa: E402
 import library  # noqa: E402
 import chat  # noqa: E402
+import accounts  # noqa: E402
 
 INDEX = os.path.join(core.HERE, "index.html")
+STATIC = os.path.join(core.HERE, "static")
+# what "Add to Home Screen" fetches. Served without a login (browsers may request these without credentials), so
+# it is a fixed list, not a directory: nothing here may ever be private
+PUBLIC = {"/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+          "/apple-touch-icon.png": ("icon-180.png", "image/png"),
+          "/apple-touch-icon-precomposed.png": ("icon-180.png", "image/png"),
+          "/static/icon-192.png": ("icon-192.png", "image/png"),
+          "/static/icon-512.png": ("icon-512.png", "image/png")}
 PASSWORD = os.environ.get("BRAINBOARD_PASSWORD", "")
 MAX_BODY = 1 << 20
 MAX_AUDIO = 25 << 20
@@ -86,6 +98,7 @@ AUDIO_EXT = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audi
 LIB_FILE_RE = re.compile(r"^/api/library/(pdf|text)/([PI]\d{2,5})$")
 CHAT_RE = re.compile(r"^/api/chats/(K\d{2,5})(/send)?$")
 LIB_CTX_RE = re.compile(r"^/api/library/context/(C\d{2,5})$")
+ANY_PROJECT_RE = re.compile(r"^/api/p/([^/]+)/")
 PROJECT_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(state|version|op)$")
 PFILES_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(upload|link|doc|refetch|search|context)$")
 PFILE_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/files/(F\d{2,5})(/text)?$")
@@ -135,18 +148,51 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def _authed(self):
-        if not PASSWORD:
+        """Sign the request in (self.acct), and check the project in the path is one the account can see."""
+        self.acct = None
+        if not PASSWORD and not accounts.enabled():
+            self.acct = dict(accounts.ADMIN)   # localhost, no auth configured: the original workspace
+        else:
+            h = self.headers.get("Authorization", "")
+            if h.startswith("Basic "):
+                try:
+                    name, _, pw = base64.b64decode(h[6:]).decode().partition(":")
+                except (ValueError, UnicodeDecodeError):
+                    name, pw = "", ""
+                self.acct = accounts.authenticate(name, pw, PASSWORD)
+        if not self.acct:
+            self._send(401, {"error": "auth required"}, extra=[("WWW-Authenticate", 'Basic realm="brainboard"')])
+            return False
+        m = ANY_PROJECT_RE.match(self.path)
+        if m and not self._sees(m.group(1)):
+            self._send(404, {"error": f"no such project: {m.group(1)}"})
+            return False
+        return True
+
+    def _sees(self, slug):
+        if not accounts.enabled():   # no accounts (any more): one workspace, everything in it
             return True
-        h = self.headers.get("Authorization", "")
-        if h.startswith("Basic "):
-            try:
-                _, _, pw = base64.b64decode(h[6:]).decode().partition(":")
-            except (ValueError, UnicodeDecodeError):
-                pw = ""
-            if hmac.compare_digest(pw.encode(), PASSWORD.encode()):
-                return True
-        self._send(401, {"error": "auth required"}, extra=[("WWW-Authenticate", 'Basic realm="brainboard"')])
-        return False
+        try:
+            return accounts.can_see(self.acct, core.load(slug)["meta"])
+        except (OSError, ValueError, KeyError):
+            return False
+
+    def _projects(self):
+        on = accounts.enabled()
+        return [p for p in core.list_projects() if not on or accounts.can_see(self.acct, p)]
+
+    def _who(self, who):
+        """Who an edit is signed by. A person's own edits ("me" from the browser) carry their account name."""
+        who = str(who or "me")[:32]
+        return accounts.signer(self.acct) if who == "me" else who
+
+    def _scope(self):
+        """Library visibility for this request (None = everything: no accounts configured)."""
+        return accounts.library_view(self.acct) if accounts.enabled() else None
+
+    def _lib(self, st):
+        sp = self._scope()
+        return sp["filter"](st) if sp else st
 
     def _state(self, data):
         data["stats"] = core.stats(data)
@@ -160,19 +206,32 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n) or b"{}")
 
     def do_GET(self):
+        path = self.path.split("?")[0]
+        if path in PUBLIC:
+            name, ctype = PUBLIC[path]
+            with open(os.path.join(STATIC, name), "rb") as fh:
+                return self._send(200, fh.read(), ctype)
         if not self._authed():
             return
-        path = self.path.split("?")[0]
+        if path.startswith(("/api/library", "/api/chats")):
+            with library.scoped(self._scope()):
+                return self._get(path)
+        return self._get(path)
+
+    def _get(self, path):
         if path in ("/", "/index.html"):
             with open(INDEX, "rb") as fh:
                 return self._send(200, fh.read(), "text/html")
         if path == "/api/projects":
-            return self._send(200, {"projects": core.list_projects(), "version": core.index_version()})
+            return self._send(200, {"projects": self._projects(), "version": core.index_version()})
         if path == "/api/version":
             return self._send(200, {"version": core.index_version()})
         if path == "/api/config":
             return self._send(200, {"voice": bool(ASR_URL), "asr_model": ASR_MODEL if ASR_URL else "", "chat": chat.enabled(),
-                                    "https_port": int(os.environ.get("BRAINBOARD_TLS_PORT", 0) or 0)})
+                                    "https_port": int(os.environ.get("BRAINBOARD_TLS_PORT", 0) or 0),
+                                    "user": self.acct["name"], "signer": accounts.signer(self.acct),
+                                    "admin": bool(self.acct.get("admin")),
+                                    "accounts": [u["name"] for u in accounts.listing()]})
         if path.startswith("/api/library"):
             return self._library_get(path)
         if PFILE_RE.match(path) or PFILES_RE.match(path):
@@ -202,6 +261,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authed():
             return
         path = self.path.split("?")[0]
+        if path.startswith(("/api/library/", "/api/chats")):
+            with library.scoped(self._scope()):
+                return self._post(path)
+        return self._post(path)
+
+    def _post(self, path):
         if path == "/api/transcribe":
             return self._transcribe()
         if path.startswith("/api/library/"):
@@ -215,22 +280,44 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "not found"})
         try:
             body = self._body()
-            who = str(body.get("who", "me"))[:32]
+            who = self._who(body.get("who"))
             if m:
+                if body.get("op") == "meta":
+                    self._check_members(m.group(1), body.get("fields") or {})
                 return self._send(200, self._state(core.apply_op(m.group(1), body, who=who)))
             if body.get("op") == "create":
-                slug = core.create_project(body.get("fields") or {}, who=who)
-                return self._send(200, {"slug": slug, "projects": core.list_projects(), "version": core.index_version()})
+                fields = body.get("fields") or {}
+                self._check_members(None, fields)
+                slug = core.create_project(fields, who=who, owner=accounts.workspace(self.acct))
+                return self._send(200, {"slug": slug, "projects": self._projects(), "version": core.index_version()})
             if body.get("op") == "delete":
-                core.delete_project(str(body.get("slug", "")))
-                return self._send(200, {"projects": core.list_projects(), "version": core.index_version()})
+                slug = str(body.get("slug", ""))
+                if not self._sees(slug):
+                    raise KeyError(f"no such project: {slug}")
+                if accounts.enabled() and not accounts.is_owner(self.acct, core.load(slug)["meta"]):
+                    raise PermissionError("only the project's owner can delete it")
+                core.delete_project(slug)
+                return self._send(200, {"projects": self._projects(), "version": core.index_version()})
             return self._send(400, {"error": "op must be create or delete"})
+        except PermissionError as e:
+            return self._send(403, {"error": str(e)})
         except OverflowError:
             return self._send(413, {"error": "body too large"})
         except KeyError as e:
             return self._send(404, {"error": str(e).strip("'\"")})
         except (ValueError, TypeError) as e:
             return self._send(400, {"error": str(e)})
+
+    def _check_members(self, slug, fields):
+        """Only a project's owner changes who else can open it, and only to existing accounts."""
+        if "members" not in fields:
+            return
+        if slug and not accounts.is_owner(self.acct, core.load(slug)["meta"]):
+            raise PermissionError("only the project's owner can change its members")
+        names = {u["name"] for u in accounts.listing()}
+        bad = [x for x in core._as_list(fields["members"]) if x.lower() not in names]
+        if bad:
+            raise ValueError(f"no such account: {bad[0]}")
 
     def _query(self):
         return {k: v[-1] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
@@ -275,10 +362,10 @@ class Handler(BaseHTTPRequestHandler):
                 q = self._query()
                 fields = {k: q[k] for k in ("title", "description", "tags", "related") if q.get(k)}
                 name = urllib.parse.unquote(self.headers.get("X-Filename", "")) or "upload"
-                st, fid, existed = files.add_file(slug, raw, name, str(q.get("who", "me"))[:32], fields)
+                st, fid, existed = files.add_file(slug, raw, name, self._who(q.get("who")), fields)
                 return self._send(200, dict(self._state(st), id=fid, existed=existed))
             body = self._body()
-            who = str(body.get("who", "me"))[:32]
+            who = self._who(body.get("who"))
             fields = body.get("fields") or {}
             if what == "link":
                 st, fid, warn, existed = files.add_link(slug, str(body.get("url", "")), who, fields)
@@ -306,7 +393,7 @@ class Handler(BaseHTTPRequestHandler):
         q = self._query()
         try:
             if path == "/api/library":
-                data = library.load()
+                data = library.view()
                 data["version"] = library.version()
                 return self._send(200, data)
             if path == "/api/library/version":
@@ -321,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, library.find_md(*args, full=bool(q.get("full"))).encode(), "text/plain")
                 return self._send(200, library.find(*args))
             if path == "/api/library/bib":
-                ps = library.load()["papers"]
+                ps = library.view()["papers"]
                 ids = [x for x in q.get("ids", "").split(",") if x]
                 ps = [p for p in ps if (not ids or p["id"] in ids)
                       and (not q.get("project") or q["project"] in p.get("projects", []))]
@@ -333,10 +420,10 @@ class Handler(BaseHTTPRequestHandler):
             if m and m.group(1) == "text":
                 return self._send(200, library.text(m.group(2), q.get("pages", "")))
             if m:
+                p = library.get(m.group(2))
                 fn = library.pdf_path(m.group(2))
                 if not os.path.exists(fn):
                     return self._send(404, {"error": f"{m.group(2)} has no PDF"})
-                p = library.get(m.group(2))
                 name = re.sub(r"[^\w\- ]+", "", f"{p.get('short') or p['title'][:60]}").strip() or p["id"]
                 with open(fn, "rb") as fh:
                     return self._send(200, fh.read(), "application/pdf",
@@ -355,16 +442,18 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(413, {"error": "PDF too large (50 MB max)"})
                 raw = self.rfile.read(n)
                 q = self._query()
-                who = str(q.get("who", "me"))[:32]
+                who = self._who(q.get("who"))
                 fields = {k: q[k] for k in ("tags", "projects", "reading") if q.get(k)}
+                self._check_lib_projects(fields)
                 if q.get("id"):
                     st, pid, existed = library.attach_pdf(q["id"], raw, who), q["id"], True
                 else:
                     name = urllib.parse.unquote(self.headers.get("X-Filename", ""))
                     st, pid, existed = library.add_pdf(raw, name, who, library._clean_paper(fields))
-                return self._send(200, dict(st, id=pid, existed=existed, version=library.version()))
+                return self._send(200, dict(self._lib(st), id=pid, existed=existed, version=library.version()))
             body = self._body()
-            who = str(body.get("who", "me"))[:32]
+            who = self._who(body.get("who"))
+            self._check_lib_projects(body)
             if path == "/api/library/op":
                 st = library.apply_op(body, who)
             elif path == "/api/library/import":
@@ -380,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
                 st = dict(st, added=added, skipped=skipped)
             else:
                 return self._send(404, {"error": "not found"})
-            return self._send(200, dict(st, version=library.version()))
+            return self._send(200, dict(self._lib(st), version=library.version()))
         except OverflowError:
             return self._send(413, {"error": "body too large"})
         except KeyError as e:
@@ -390,10 +479,18 @@ class Handler(BaseHTTPRequestHandler):
         except RuntimeError as e:
             return self._send(502, {"error": str(e)})
 
+    def _check_lib_projects(self, fields):
+        """Papers added by upload/import/BibTeX can only be tagged with projects the account can see.
+        (Library ops check this themselves, in library._guard.)"""
+        sp = self._scope()
+        bad = [s for s in core._as_list(fields.get("projects") or []) if sp and s not in sp["slugs"]]
+        if bad:
+            raise KeyError(f"no such project: {bad[0]}")
+
     def _chat_post(self, path):
         try:
             body = self._body()
-            who = str(body.get("who", "me"))[:32]
+            who = self._who(body.get("who"))
             if path == "/api/chats":
                 return self._send(200, chat.create(body.get("scope"), body.get("title", ""), who))
             m = CHAT_RE.match(path)
@@ -455,12 +552,13 @@ def main():
     ap.add_argument("--port", type=int, default=int(os.environ.get("BRAINBOARD_PORT", 8765)))
     ap.add_argument("--no-open", action="store_true")
     a = ap.parse_args()
-    if a.host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD:
-        sys.exit("Refusing to listen on a public interface without BRAINBOARD_PASSWORD set.")
+    if a.host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD and not accounts.enabled():
+        sys.exit("Refusing to listen on a public interface without BRAINBOARD_PASSWORD or accounts (cli.py account-add).")
     core.ensure_home()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     url = f"http://{'127.0.0.1' if a.host == '0.0.0.0' else a.host}:{a.port}/"
-    print(f"brainboard: {url}  home={core.HOME}  auth={'on' if PASSWORD else 'off'}  "
+    auth = "+".join(x for x in ("password" if PASSWORD else "", f"{len(accounts.listing())} accounts" if accounts.enabled() else "") if x)
+    print(f"brainboard: {url}  home={core.HOME}  auth={auth or 'off'}  "
           f"voice={'on → ' + ASR_URL if ASR_URL else 'off'}", flush=True)
     tls_port = int(os.environ.get("BRAINBOARD_TLS_PORT", 0) or 0)
     if tls_port:

@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -77,6 +78,72 @@ def load():
         return empty()
     with open(FILE, encoding="utf-8") as fh:
         return json.load(fh)
+
+
+# ---------- what the signed-in account sees (set per request by the server; unset = everything, as in the CLI) ----------
+_SCOPE = threading.local()
+
+
+@contextmanager
+def scoped(spec):
+    """spec = accounts.library_view(account): {"filter": data -> visible copy, "owner": workspace key, "slugs": projects}."""
+    _SCOPE.spec = spec
+    try:
+        yield
+    finally:
+        _SCOPE.spec = None
+
+
+def _spec():
+    return getattr(_SCOPE, "spec", None)
+
+
+def owner():
+    """The workspace new papers, ideas, topics and chats belong to ("" = the original one)."""
+    sp = _spec()
+    return sp["owner"] if sp else ""
+
+
+def view(data=None):
+    """The library as the current account sees it (all of it outside a request scope). Read-only: never save it."""
+    data = load() if data is None else data
+    sp = _spec()
+    return sp["filter"](data) if sp else data
+
+
+def _guard(kind, op, data):
+    """Inside a scope: refuse ops on records the account can't see, keep tags it can't see, check new tags."""
+    sp = _spec()
+    if not sp:
+        return
+    seen = sp["filter"](data)
+    pids, iids, tids = ({x["id"] for x in seen.get(k, [])} for k in ("papers", "ideas", "topics"))
+    oid = str(op.get("id") or "").upper()
+    rec = None
+    if oid:
+        if oid not in pids | iids | tids:
+            raise KeyError(f"no such record: {oid}")
+        rec = core._find(data["papers"] + data.get("ideas", []) + data.get("topics", []), oid)
+    if kind in ("paper_delete", "idea_delete", "topic_delete") and rec.get("owner", "") != sp["owner"]:
+        raise ValueError(f"{oid} belongs to another workspace; take your project off it instead of deleting it")
+    if kind == "idea_promote" and op.get("project") not in sp["slugs"]:
+        raise KeyError(f"no such project: {op.get('project')}")
+    for x in [x.upper() for k in ("papers", "add", "remove") for x in core._as_list(op.get(k) or [])]:
+        if x not in pids:
+            raise KeyError(f"no such paper: {x}")
+    f = dict(op.get("fields") or {})
+    for k, ok, up in (("projects", sp["slugs"], False), ("topics", tids, True), ("builds_on", pids, True)):
+        if k not in f:
+            continue
+        want = [x.upper() if up else x for x in core._as_list(f[k])]
+        bad = [x for x in want if x not in ok]
+        if bad:
+            raise KeyError(f"no such {k.rstrip('s').replace('_on', '')}: {bad[0]}")
+        f[k] = want + [x for x in (rec or {}).get(k, []) if x not in ok]   # keep what other workspaces tagged
+    if f.get("parent") and str(f["parent"]).upper() not in tids:
+        raise KeyError(f"no such topic: {f['parent']}")
+    if "fields" in op:
+        op["fields"] = f
 
 
 def save(data):
@@ -239,9 +306,9 @@ def new_paper(pid):
 
 
 def find_dup(data, f, sha=""):
-    """An existing paper with the same PDF, arXiv id, DOI or title, else None."""
+    """An existing paper with the same PDF, arXiv id, DOI or title (among those the account sees), else None."""
     t = norm_title(f.get("title"))
-    for p in data["papers"]:
+    for p in view(data)["papers"]:
         if (sha and p.get("sha256") == sha) or (f.get("arxiv") and p.get("arxiv") == f["arxiv"]) \
                 or (f.get("doi") and p.get("doi", "").lower() == f["doi"].lower()) \
                 or (t and len(t) > 20 and norm_title(p.get("title")) == t):
@@ -257,6 +324,8 @@ def apply_op(op, who="me"):
     with locked():
         data = load()
         papers = data["papers"]
+        op = dict(op)
+        _guard(kind, op, data)
         last = op.get("id")
         if kind == "paper_add":
             f = _clean_paper(dict(op.get("fields") or {}))
@@ -271,6 +340,8 @@ def apply_op(op, who="me"):
             p.update(f)
             p["source"] = str(op.get("source", ""))[:200]
             p["bibkey"] = p["bibkey"] or _bibkey(p, papers)
+            if owner():
+                p["owner"] = owner()
             papers.append(p)
             last = p["id"]
             _log(data, who, f"added paper “{p['title'][:90]}”", p["id"])
@@ -318,6 +389,8 @@ def apply_op(op, who="me"):
                     "projects": [], "tags": [], "status": "raw", "promoted": [], "notes": [], "by": who,
                     "added": core.now(), "updated": core.now()}
             idea.update(f)
+            if owner():
+                idea["owner"] = owner()
             ideas.append(idea)
             last = idea["id"]
             _log(data, who, f"new idea “{idea['title'][:90]}”", idea["id"])
@@ -366,6 +439,8 @@ def apply_op(op, who="me"):
             t = {"id": core._next_id(topics, "C"), "title": "", "parent": "", "position": "", "questions": "",
                  "notes": [], "by": who, "added": core.now(), "updated": core.now()}
             t.update(f)
+            if owner():
+                t["owner"] = owner()
             topics.append(t)
             last = t["id"]
             _place(data, t["id"], op.get("papers") or [], [], op.get("main"))
@@ -446,18 +521,18 @@ def _log(data, who, text, item=None):
 
 
 def get(pid):
-    return core._find(load()["papers"], pid)
+    return core._find(view()["papers"], pid)
 
 
 def get_idea(iid):
-    return core._find(load().get("ideas", []), iid)
+    return core._find(view().get("ideas", []), iid)
 
 
 def topic_context(tid, brief=False):
     """Everything an agent needs to dig into one direction, as Markdown: where the topic sits (ancestors,
     siblings, subtopics), its position and open questions, the full card of every paper in it (main topic first),
     and the ideas linked to it or built on its papers."""
-    data = load()
+    data = view()
     topics = data.get("topics", [])
     by = {t["id"]: t for t in topics}
     t = core._find(topics, tid.upper())
@@ -578,7 +653,7 @@ def add_pdf(raw, filename="", who="me", fields=None):
     if not raw.startswith(b"%PDF"):
         raise ValueError("that file is not a PDF")
     sha = hashlib.sha256(raw).hexdigest()
-    data = load()
+    data = view()
     for p in data["papers"]:
         if p.get("sha256") == sha:
             return _state(data, p["id"]), p["id"], True
@@ -797,7 +872,7 @@ def refresh(pid, who="me"):
         if not p.get(k) or (k == "venue" and p[k] == "arXiv" and v != "arXiv") or (k == "year" and p.get("venue") == "arXiv" and meta.get("venue", "arXiv") != "arXiv"):
             f[k] = v
     if not f:
-        return _state(load(), pid), []
+        return _state(view(), pid), []
     return apply_op({"op": "paper_update", "id": pid, "fields": f}, who), sorted(f)
 
 
@@ -816,7 +891,7 @@ def import_ref(ref, who="me", fields=None):
         g["doi"] = m.group(1).rstrip(".,;)")
         if g["doi"].lower().startswith("10.48550/arxiv."):
             g = {"arxiv": g["doi"][16:]}
-    data = load()
+    data = view()
     dup = find_dup(data, g)
     if dup:
         return _state(data, dup["id"]), dup["id"], True
@@ -863,6 +938,7 @@ def parse_pages(spec, n):
 
 def text(pid, pages=""):
     """Plain text of a paper with '--- page N ---' markers."""
+    get(pid)
     pg = pages_of(pid)
     while pg and not pg[-1].strip():
         pg.pop()
@@ -880,7 +956,7 @@ def grep(q, ids=None, project="", limit=40, width=150, topic=""):
     terms = _terms(q)
     if not terms:
         raise ValueError("empty search")
-    hits, data = [], load()
+    hits, data = [], view()
     tree = set(subtree(data, topic.upper())) if topic else None
     for p in data["papers"]:
         if ids and p["id"] not in ids or project and project not in p.get("projects", []) \
@@ -1037,13 +1113,13 @@ def _snippet(body, terms, width=420):
 def find(q, topic="", project="", k=8, passages=3):
     """Papers most relevant to a natural-language question, with their best passages (page-cited) and the topics
     they cluster in. Returns {"q", "papers": [{id, score, topics, passages: [{page, text}]}], "topics": [{id, score, papers}]}."""
-    data = load()
+    data = view()
     allowed = {p["id"] for p in data["papers"] if not project or project in p.get("projects", [])}
     if topic:
         core._find(data.get("topics", []), topic.upper())
         tree = set(subtree(data, topic.upper()))
         allowed &= {p["id"] for p in data["papers"] if tree & set(p.get("topics", []))}
-    per, terms = bm25(_index(data), q, allowed)
+    per, terms = bm25(_index(load()), q, allowed)   # the index covers everything; `allowed` limits it
     by = {p["id"]: p for p in data["papers"]}
     ranked = []
     for pid, hits in per.items():
@@ -1077,7 +1153,7 @@ def find(q, topic="", project="", k=8, passages=3):
 
 def find_md(q, topic="", project="", k=8, full=False):
     """find() as Markdown context to hand an agent or paste into a chat."""
-    data = load()
+    data = view()
     r = find(q, topic, project, k)
     by, tby = {p["id"]: p for p in data["papers"]}, {t["id"]: t for t in data.get("topics", [])}
     scope = " · ".join(x for x in (topic and f"topic {topic.upper()} {tby.get(topic.upper(), {}).get('title', '')}",
@@ -1197,7 +1273,7 @@ def parse_bib(src):
 
 def import_bib(src, who="me", tags=None, projects=None):
     """Add every BibTeX entry not already in the library. Returns (state, added ids, skipped ids)."""
-    added, skipped, st = [], [], load()
+    added, skipped, st = [], [], view()
     for f in parse_bib(src):
         if not f.get("title"):
             continue

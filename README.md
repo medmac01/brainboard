@@ -41,6 +41,22 @@ python3 brainboard/server.py --host 0.0.0.0 --port 2001 --no-open
 `deploy/deploy.sh <ssh-host>` syncs the code and restarts it. Basic auth over plain HTTP is not encrypted;
 put it behind HTTPS (Caddy or nginx) or a VPN if the board holds anything sensitive.
 
+### Install on an iPad or phone
+Open the board in Safari, then Share → **Add to Home Screen**. It gets its own icon and opens full screen, without
+the browser bars. It still needs to reach the server (no offline mode), and the mic needs HTTPS (see Voice input).
+On the research map, pinch to zoom, drag to pan, and hold a card before dragging to move it to another branch.
+
+### Accounts (separate workspaces)
+The shared password signs in to the original workspace. To give someone their own login and workspace, run
+this on the server host (same `BRAINBOARD_HOME`):
+```bash
+python3 brainboard/cli.py account-add alice            # asks for a password; `accounts`, `account-passwd`, `account-delete`
+python3 brainboard/cli.py account-add medmac --admin   # your own named login for the original workspace
+```
+Each account sees only its own projects, papers, ideas, topics and chats. A project's owner can share it under
+Settings → Shared with (or `project-set members=alice`); members can edit it and see the papers tagged with
+it. Agents sign in as an account with `cli.py config --url … --user alice` (or `BRAINBOARD_USER`).
+
 Upgrading from the single-board version: keep `BRAINBOARD_DATA=…/board.json`. On first start the board
 becomes the first project (in `projects/` next to it), and the old file is renamed `board.json.migrated`.
 Deleted projects go to `trash/`.

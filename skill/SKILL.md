@@ -186,6 +186,9 @@ only if asked, and add ideas with `--topics C05`.
 ## Setup (only if a command says it can't reach the board)
 ```bash
 bb config --url http://HOST:PORT   # prompts for the password; stored in ~/.config/brainboard/config.json (600)
+bb config --user NAME              # if the user has an account on the board (their own workspace)
 bb projects
 ```
+With accounts, you only see that account's projects and papers; "no such project/paper" can mean it belongs to
+another workspace. Ask the user rather than working around it.
 Never print, commit or paste the board password.

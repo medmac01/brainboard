@@ -54,7 +54,7 @@ NODE_STATUSES = ["open", "active", "done", "dropped"]
 NODE_FIELDS = {"title", "kind", "status", "body", "owner", "related", "tags", "parent"}
 FILE_KINDS = ["file", "link", "doc"]
 FILE_FIELDS = {"title", "description", "tags", "related", "pinned", "parent"}
-META_FIELDS = {"title", "description", "icon", "color", "categories", "people", "archived"}
+META_FIELDS = {"title", "description", "icon", "color", "categories", "people", "archived", "members"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 ACTIVITY_CAP = 500
 
@@ -331,6 +331,8 @@ def _clean_meta(fields):
                 raise ValueError(f"{k} can't be empty")
     if "archived" in f:
         f["archived"] = f["archived"] in (True, 1, "1", "true", "yes")
+    if "members" in f:   # other accounts that can open and edit the project (see accounts.py)
+        f["members"] = sorted({x.lower() for x in _as_list(f["members"])})
     return f
 
 
@@ -504,8 +506,9 @@ def apply_op(slug, op, who="me"):
         return data
 
 
-def create_project(fields, who="me"):
-    """Create a project from meta fields (+ optional "slug"). Returns its slug."""
+def create_project(fields, who="me", owner=""):
+    """Create a project from meta fields (+ optional "slug"). owner = the workspace it belongs to ("" = the
+    original one, see accounts.py). Returns its slug."""
     fields = dict(fields)
     want = slugify(str(fields.pop("slug", "") or fields.get("title", "")))
     meta = _clean_meta(fields)
@@ -517,6 +520,8 @@ def create_project(fields, who="me"):
             slug, n = f"{want[:44]}-{n}", n + 1
         meta.setdefault("color", COLORS[len(slugs()) % len(COLORS)])
         data = empty_board(**meta)
+        if owner:
+            data["meta"]["owner"] = owner
         data["meta"]["updated_by"] = who
         _log(data, who, f"created project “{meta['title']}”")
         save(slug, data)
@@ -550,8 +555,10 @@ def stats(data):
 def summary(slug):
     data = load(slug)
     m = data["meta"]
-    keep = ("slug", "title", "description", "icon", "color", "archived", "created", "updated", "updated_by", "rev")
+    keep = ("slug", "title", "description", "icon", "color", "archived", "created", "updated", "updated_by", "rev",
+            "owner", "members")
     s = {k: m.get(k) for k in keep}
+    s["owner"], s["members"] = m.get("owner") or "", m.get("members") or []
     s["stats"] = stats(data)
     s["decide"] = [{"id": i["id"], "title": i["title"], "priority": i["priority"]}
                    for i in data["items"] if i["status"] == "decide"]

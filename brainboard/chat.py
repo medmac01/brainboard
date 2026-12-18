@@ -46,9 +46,12 @@ def _path(cid):
 def load(cid):
     try:
         with open(_path(cid), encoding="utf-8") as fh:
-            return json.load(fh)
+            chat = json.load(fh)
     except FileNotFoundError:
         raise KeyError(f"no such chat: {cid}")
+    if chat.get("owner", "") != library.owner():   # chats belong to one workspace
+        raise KeyError(f"no such chat: {cid}")
+    return chat
 
 
 def save(chat):
@@ -67,7 +70,7 @@ def list_chats():
             if f.endswith(".json") and ID_RE.match(f[:-5]):
                 try:
                     c = load(f[:-5])
-                except (ValueError, OSError):
+                except (ValueError, OSError, KeyError):
                     continue
                 n = sum(1 for m in c["messages"] if m["role"] == "user")
                 out.append({k: c.get(k) for k in ("id", "title", "scope", "model", "created", "updated")} | {"turns": n})
@@ -81,6 +84,8 @@ def create(scope=None, title="", who="me"):
         n = max([int(f[1:-5]) for f in os.listdir(CHATS) if f.endswith(".json") and ID_RE.match(f[:-5])] or [0])
         chat = {"id": f"K{n + 1:02d}", "title": str(title or "").strip()[:120] or "New chat", "scope": scope,
                 "model": "", "by": who, "created": core.now(), "updated": core.now(), "messages": []}
+        if library.owner():
+            chat["owner"] = library.owner()
         save(chat)
     return chat
 
@@ -96,6 +101,7 @@ def update(cid, fields):
 
 
 def delete(cid):
+    load(cid)
     p = _path(cid)
     if not os.path.exists(p):
         raise KeyError(f"no such chat: {cid}")
@@ -104,7 +110,7 @@ def delete(cid):
 
 
 def _clean_scope(s):
-    data = library.load()
+    data = library.view()
     out = {}
     if s.get("topic"):
         out["topic"] = core._find(data.get("topics", []), str(s["topic"]).upper())["id"]
@@ -255,7 +261,7 @@ def paper_md(p, data):
 
 
 def run_tool(name, args):
-    data = library.load()
+    data = library.view()
     if name == "find":
         return library.find_md(str(args.get("query", "")), str(args.get("topic") or ""), "", int(args.get("n") or 8))
     if name == "show_paper":
@@ -374,7 +380,7 @@ def send(cid, text, model="", who="me", emit=lambda kind, data: None):
             chat["title"] = re.sub(r"\s+", " ", text)[:80]
         chat["messages"].append({"role": "user", "content": text, "who": who, "at": core.now()})
         save(chat)
-        data = library.load()
+        data = library.view()
         system = {"role": "system", "content": SYSTEM + "\n\n" + _overview(data, chat.get("scope") or {})}
         tools = [{"type": "function", "function": t} for t in TOOLS]
         for step in range(MAX_STEPS):
