@@ -83,6 +83,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .tools{display:flex;gap:6px;align-items:center}
 .iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:9px;width:32px;height:32px;display:grid;place-items:center;color:var(--ink2);padding:0}
+.iconbtn[hidden]{display:none}
 .iconbtn:hover{border-color:var(--line2);color:var(--ink)}
 .live{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px;margin-right:4px}
 .live .dot{background:var(--done);box-shadow:0 0 0 3px color-mix(in srgb,var(--done) 22%,transparent)}
@@ -701,6 +702,7 @@ button,a,.row,.bcard,.icard,.pcard{touch-action:manipulation}
   <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14a1 1 0 0 1 1 1v11l-6 6H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 21v-5a1 1 0 0 1 1-1h5M8 8h8M8 12h5"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5M16 17l5-5-5-5M21 12H9"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-logo" viewBox="0 0 24 24"><rect x="4" y="5" width="4" height="14" rx="1.6" fill="#fff" stroke="none"/><rect x="10" y="5" width="4" height="9" rx="1.6" fill="#fff" stroke="none" opacity=".82"/><rect x="16" y="5" width="4" height="5" rx="1.6" fill="#fff" stroke="none" opacity=".62"/></symbol>
 </svg>
@@ -722,6 +724,7 @@ button,a,.row,.bcard,.icard,.pcard{touch-action:manipulation}
         <a class="iconbtn" href="#/library" id="libBtn" title="Paper library"><svg class="ic"><use href="#i-book"/></svg></a>
         <a class="iconbtn" href="#/help" title="How this works"><svg class="ic"><use href="#i-help"/></svg></a>
         <button class="iconbtn" id="themeBtn" title="Toggle theme"><svg class="ic"><use id="themeIc" href="#i-moon"/></svg></button>
+        <button class="iconbtn" id="logoutBtn" title="Sign out" aria-label="Sign out" hidden><svg class="ic"><use href="#i-logout"/></svg></button>
       </div>
     </div>
     <nav id="nav" class="proj-only">
@@ -998,6 +1001,12 @@ const TEMPLATES = {
 };
 const TABS = ["focus","map","items","board","experiments","files","papers","thoughts","activity","settings"];
 const ME = "me";   // the server signs a person's own edits with their account name
+/* session ended (signed out elsewhere, password changed, 90 days idle): reloading shows the login page. Unsaved text stays put. */
+{ const raw=window.fetch.bind(window); let told=false;
+  window.fetch=async(...a)=>{ const r=await raw(...a);
+    if(r.status===401){ const busy=[...document.querySelectorAll("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])")].some(e=>e.value!==e.defaultValue&&e.offsetParent);
+      if(!busy) location.reload(); else if(!told){ told=true; alert("You've been signed out. Copy any text you haven't saved, then reload the page to sign in again.") } }
+    return r } }
 let ACCT = {user:"me", admin:true, accounts:[]};   // who is signed in (from /api/config)
 const ownsProject = m => (m.owner||"") === (ACCT.admin ? "" : ACCT.user);
 let P = [], pVersion = null;          // project list (home)
@@ -1999,6 +2008,7 @@ function insertTranscript(target,text){
 }
 $("#voiceFile").onchange=e=>{const f=e.target.files[0]; if(f) sendAudio(f,e.target.dataset.target)};
 fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(c=>{document.body.classList.toggle("voice",!!c.voice);httpsPort=c.https_port||0;
+  $("#logoutBtn").hidden=!c.session;
   ACCT={user:c.user||"me", admin:c.admin!==false, accounts:c.accounts||[]};
   if(ACCT.accounts.length){ const u=$("#userChip"); u.textContent=ACCT.user; u.hidden=false; if(view==="project"&&S&&curTab()==="settings") renderSettings() }
   chatOn=!!c.chat; $("#chatTabBtn").style.display=chatOn?"":"none"; document.body.classList.toggle("chaton",chatOn); if(chatOn&&view==="library") renderLibrary()}).catch(()=>{});
@@ -2106,6 +2116,7 @@ $("#fCat").onchange=e=>{ui.cat=e.target.value;persist();renderItems()};
 $("#addItem").onclick=async()=>{const t=prompt("Title of the new item:");if(!t)return;await api({op:"add",fields:Object.assign({title:t,priority:ui.pri||"P2"},ui.cat?{category:ui.cat}:{})});openDrawer(S.items[S.items.length-1].id)};
 function isDark(){const r=document.documentElement;return r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches}
 function syncThemeIcon(){document.querySelector("meta[name=theme-color]").content=isDark()?"#141412":"#f6f5f2";$("#themeIc").setAttribute("href",isDark()?"#i-sun":"#i-moon")}
+$("#logoutBtn").onclick=()=>http("/api/logout",{}).then(()=>location.reload(),e=>toast("Couldn't sign out: "+e.message,"alert"));
 $("#themeBtn").onclick=()=>{const r=document.documentElement;r.dataset.theme=isDark()?"light":"dark";try{localStorage.setItem("bb.theme",r.dataset.theme)}catch(e){};syncThemeIcon()};
 try{const th=localStorage.getItem("bb.theme");if(th)document.documentElement.dataset.theme=th}catch(e){}
 syncThemeIcon();

@@ -33,12 +33,14 @@ Or double-click `start.command` on macOS. Create your first project from the hom
 
 ## Run on a server
 ```bash
-export BRAINBOARD_PASSWORD='long-random-string'        # required off localhost (HTTP Basic auth)
+export BRAINBOARD_PASSWORD='long-random-string'        # required off localhost
 export BRAINBOARD_HOME=~/.local/share/brainboard       # projects/<slug>.json live here
 python3 brainboard/server.py --host 0.0.0.0 --port 2001 --no-open
 ```
 `deploy/brainboard.service` is a systemd **user** unit (needs `loginctl enable-linger $USER`), and
-`deploy/deploy.sh <ssh-host>` syncs the code and restarts it. Basic auth over plain HTTP is not encrypted;
+`deploy/deploy.sh <ssh-host>` syncs the code and restarts it. Browsers get a login page
+and stay signed in for 90 days of inactivity (signed cookie; change the password to sign every device out, or
+delete `session.key` in `BRAINBOARD_HOME`). The CLI uses HTTP Basic auth. Plain HTTP is not encrypted;
 put it behind HTTPS (Caddy or nginx) or a VPN if the board holds anything sensitive.
 
 ### Install on an iPad or phone

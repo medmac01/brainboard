@@ -19,6 +19,7 @@ import os
 import re
 import secrets
 import tempfile
+import time
 
 import core
 
@@ -100,6 +101,59 @@ def authenticate(name, pw, legacy=""):
     if legacy and hmac.compare_digest(pw.encode(), legacy.encode()):
         return dict(ADMIN)
     return None
+
+
+# ---------- browser sessions ----------
+# A session is a signed cookie, "name|expiry|signature"; nothing is stored per session. The signature also covers the
+# stored password (hash), so changing a password or deleting an account signs its browsers out.
+
+SESSION_DAYS = 90
+KEY_FILE = os.path.join(core.HOME, "session.key")
+
+
+def _session_key():
+    """The signing key, made on first use (chmod 600). Delete the file to sign every browser out."""
+    try:
+        with open(KEY_FILE, "rb") as fh:
+            return fh.read()
+    except FileNotFoundError:
+        pass
+    os.makedirs(core.HOME, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=core.HOME, prefix=".tmp.")   # mkstemp files are 0600
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(secrets.token_hex(32).encode())
+    try:
+        os.link(tmp, KEY_FILE)   # atomic, and never replaces a key another request just made
+    except FileExistsError:
+        pass
+    finally:
+        os.unlink(tmp)
+    with open(KEY_FILE, "rb") as fh:
+        return fh.read()
+
+
+def _sign(name, exp, secret):
+    return hmac.new(_session_key(), json.dumps([name, exp, secret]).encode(), hashlib.sha256).hexdigest()
+
+
+def session_new(acct, legacy=""):
+    u = find(acct["name"])
+    name, exp = (u["name"] if u else ""), int(time.time()) + SESSION_DAYS * 86400
+    return f"{name}|{exp}|{_sign(name, exp, u['pw'] if u else legacy)}"
+
+
+def session_check(token, legacy=""):
+    """(account, expiry) for a valid session cookie, else (None, 0)."""
+    try:
+        name, exp, sig = token.split("|")
+        exp = int(exp)
+    except (ValueError, AttributeError):
+        return None, 0
+    u = find(name) if name else None
+    secret = u["pw"] if u else ("" if name else legacy)
+    if not secret or exp < time.time() or not hmac.compare_digest(sig.encode(), _sign(name, exp, secret).encode()):
+        return None, 0
+    return ({"name": u["name"], "admin": bool(u.get("admin"))} if u else dict(ADMIN)), exp
 
 
 def add(name, pw, admin=False):

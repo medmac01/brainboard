@@ -8,7 +8,8 @@ Environment
   BRAINBOARD_HOME      data directory (default ./data); one file per project in projects/<slug>.json
   BRAINBOARD_DATA      legacy single-board file; its directory becomes the home and the board is
                        migrated into the first project
-  BRAINBOARD_PASSWORD  enables HTTP Basic auth (any username): the original, admin workspace.
+  BRAINBOARD_PASSWORD  requires signing in (any username): the original, admin workspace. Browsers get a login page
+                       and a session cookie; the CLI and scripts send HTTP Basic auth.
                        Accounts (accounts.py; `cli.py account-add NAME` on this host) sign in with their own
                        username and password and each get a separate workspace. One of the two is required off localhost.
   BRAINBOARD_TLS_PORT  also serve HTTPS on this port (browsers only allow the microphone on HTTPS or
@@ -21,6 +22,7 @@ Environment
   BRAINBOARD_ASR_LANGUAGE  force a language, e.g. English (default: auto-detect)
 
 API
+  POST /api/login                    {"name","password"} → session cookie; POST /api/logout clears it
   GET  /api/projects                 project summaries + index version
   POST /api/projects                 {"op":"create","fields":{…}} | {"op":"delete","slug":…}
   GET  /api/version                  index version (changes when any project changes)
@@ -63,11 +65,13 @@ import re
 import ssl
 import sys
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -78,6 +82,7 @@ import chat  # noqa: E402
 import accounts  # noqa: E402
 
 INDEX = os.path.join(core.HERE, "index.html")
+LOGIN = os.path.join(core.HERE, "login.html")
 STATIC = os.path.join(core.HERE, "static")
 # what "Add to Home Screen" fetches. Served without a login (browsers may request these without credentials), so
 # it is a fixed list, not a directory: nothing here may ever be private
@@ -149,25 +154,86 @@ class Handler(BaseHTTPRequestHandler):
 
     def _authed(self):
         """Sign the request in (self.acct), and check the project in the path is one the account can see."""
-        self.acct = None
+        self.acct, self.session = None, 0
         if not PASSWORD and not accounts.enabled():
             self.acct = dict(accounts.ADMIN)   # localhost, no auth configured: the original workspace
         else:
+            self.acct, self.session = accounts.session_check(self._cookie(), PASSWORD)
+            if self.acct and self.command == "POST" and not self._same_origin():
+                self._send(403, {"error": "cross-site request refused"})
+                return False
             h = self.headers.get("Authorization", "")
-            if h.startswith("Basic "):
+            # opening a page takes a session: a browser that still remembers the old password prompt sees the login page
+            if not self.acct and h.startswith("Basic ") and not self._wants_page():
                 try:
                     name, _, pw = base64.b64decode(h[6:]).decode().partition(":")
                 except (ValueError, UnicodeDecodeError):
                     name, pw = "", ""
                 self.acct = accounts.authenticate(name, pw, PASSWORD)
         if not self.acct:
-            self._send(401, {"error": "auth required"}, extra=[("WWW-Authenticate", 'Basic realm="brainboard"')])
+            if self._wants_page():
+                self._login_page()
+            else:   # no WWW-Authenticate: it would bring back the browser's own password prompt
+                self._send(401, {"error": "auth required"})
             return False
         m = ANY_PROJECT_RE.match(self.path)
         if m and not self._sees(m.group(1)):
             self._send(404, {"error": f"no such project: {m.group(1)}"})
             return False
         return True
+
+    def _wants_page(self):
+        return self.command == "GET" and "text/html" in self.headers.get("Accept", "")
+
+    def _https(self):
+        return isinstance(self.connection, ssl.SSLSocket) or self.headers.get("X-Forwarded-Proto", "") == "https"
+
+    def _cookie_name(self):
+        # cookies are shared by every port of a host: keep the HTTP and HTTPS ports (and other boards) apart
+        return ("__Host-" if self._https() else "") + f"bb_session_{self.server.server_address[1]}"
+
+    def _cookie(self):
+        try:
+            c = SimpleCookie(self.headers.get("Cookie", "")).get(self._cookie_name())
+        except CookieError:
+            return ""
+        return c.value if c else ""
+
+    def _set_cookie(self, value, days):
+        return ("Set-Cookie", f"{self._cookie_name()}={value}; Path=/; Max-Age={days * 86400}; HttpOnly; SameSite=Lax"
+                + ("; Secure" if self._https() else ""))
+
+    def _same_origin(self):
+        """Cookies travel by themselves, so a signed-in browser's POST must come from this site's own pages."""
+        site = self.headers.get("Sec-Fetch-Site")
+        if site:
+            return site in ("same-origin", "none")
+        origin = self.headers.get("Origin")
+        return not origin or urllib.parse.urlsplit(origin).netloc == self.headers.get("Host", "")
+
+    def _login_page(self):
+        with open(LOGIN, encoding="utf-8") as fh:
+            page = fh.read()
+        if accounts.enabled():   # otherwise there is only the shared password, and no username to ask for
+            page = page.replace('<html lang="en">', '<html lang="en" data-accounts>', 1)
+        self._send(200, page.encode(), "text/html")
+
+    def _login(self):
+        if not self._same_origin():
+            return self._send(403, {"error": "cross-site request refused"})
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if not 0 < n <= 4096:
+                raise ValueError
+            body = json.loads(self.rfile.read(n))
+            name, pw = str(body.get("name") or ""), str(body.get("password") or "")
+        except (ValueError, AttributeError):
+            return self._send(400, {"error": "Enter your password."})
+        acct = accounts.authenticate(name, pw, PASSWORD)
+        if not acct:
+            return self._send(401, {"error": "Wrong username or password." if accounts.enabled() else "Wrong password."})
+        self._send(200, {"user": acct["name"]},
+                   extra=[self._set_cookie(accounts.session_new(acct, PASSWORD), accounts.SESSION_DAYS)])
 
     def _sees(self, slug):
         if not accounts.enabled():   # no accounts (any more): one workspace, everything in it
@@ -220,8 +286,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get(self, path):
         if path in ("/", "/index.html"):
+            extra = []
+            if self.session and self.session - time.time() < (accounts.SESSION_DAYS - 1) * 86400:   # in use: extend it
+                extra = [self._set_cookie(accounts.session_new(self.acct, PASSWORD), accounts.SESSION_DAYS)]
             with open(INDEX, "rb") as fh:
-                return self._send(200, fh.read(), "text/html")
+                return self._send(200, fh.read(), "text/html", extra)
         if path == "/api/projects":
             return self._send(200, {"projects": self._projects(), "version": core.index_version()})
         if path == "/api/version":
@@ -230,7 +299,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"voice": bool(ASR_URL), "asr_model": ASR_MODEL if ASR_URL else "", "chat": chat.enabled(),
                                     "https_port": int(os.environ.get("BRAINBOARD_TLS_PORT", 0) or 0),
                                     "user": self.acct["name"], "signer": accounts.signer(self.acct),
-                                    "admin": bool(self.acct.get("admin")),
+                                    "admin": bool(self.acct.get("admin")), "session": bool(self.session),
                                     "accounts": [u["name"] for u in accounts.listing()]})
         if path.startswith("/api/library"):
             return self._library_get(path)
@@ -258,9 +327,13 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
+        path = self.path.split("?")[0]
+        if path == "/api/login":
+            return self._login()
         if not self._authed():
             return
-        path = self.path.split("?")[0]
+        if path == "/api/logout":
+            return self._send(200, {"ok": True}, extra=[self._set_cookie("", 0)])
         if path.startswith(("/api/library/", "/api/chats")):
             with library.scoped(self._scope()):
                 return self._post(path)
