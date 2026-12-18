@@ -9,9 +9,13 @@
 <meta name="apple-mobile-web-app-title" content="brainboard">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/static/bricolage-5.3.2-latin.woff2" as="font" type="font/woff2" crossorigin>
 <title>brainboard</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b5bd6'/%3E%3Crect x='7' y='8' width='5' height='16' rx='2' fill='white'/%3E%3Crect x='14' y='8' width='5' height='10' rx='2' fill='white' opacity='.8'/%3E%3Crect x='21' y='8' width='4' height='6' rx='2' fill='white' opacity='.6'/%3E%3C/svg%3E">
 <style>
+/* big titles and big numbers; everything else is the system font */
+@font-face{font-family:Bricolage;src:url(/static/bricolage-5.3.2-latin.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Bricolage;src:url(/static/bricolage-5.3.2-latin-ext.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 /* Design language: slate canvas, white surfaces, one petrol accent. A project's own color (--pc) only marks that project. */
 :root{
   --pc:#0d5c72;
@@ -26,6 +30,7 @@
   --shadow-lg:0 18px 36px -22px rgba(10,52,66,.38),0 2px 6px rgba(15,27,33,.05);
   --shadow-pop:0 24px 48px -16px rgba(8,30,40,.32),0 2px 8px rgba(8,30,40,.06);
   --ring:0 0 0 3px color-mix(in srgb,var(--accent) 24%,transparent);
+  --display:Bricolage,system-ui,-apple-system,"Segoe UI",sans-serif;
   --radius:16px; --side:264px; --ease:cubic-bezier(.16,1,.3,1);
   --spring:cubic-bezier(.3,1.35,.5,1); --spring-t:520ms; --soft:var(--ease); --soft-t:590ms;   /* springs: a little bounce for small things, none for panels */
 }
@@ -172,7 +177,7 @@ h2 .ic{color:var(--ink3)}
 /* page head */
 .phead{display:flex;align-items:flex-start;gap:16px 20px;flex-wrap:wrap;margin-bottom:22px}
 .phead .grow{flex:1 1 320px;min-width:0}
-.phead h1{font-size:27px;font-weight:600;letter-spacing:-.025em;line-height:1.2;margin:0}
+.phead h1{font-family:var(--display);font-size:clamp(28px,1.2rem + 2.2vw,32px);font-weight:650;letter-spacing:-.03em;line-height:1.15;margin:0}
 .phead .desc{color:var(--ink2);margin:4px 0 0;font-size:15px;max-width:75ch}
 .phead .sub{color:var(--ink3);font-size:13px;margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 .phead .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -191,7 +196,7 @@ h2 .ic{color:var(--ink3)}
 .stat h3{margin:0;font-size:18px;font-weight:500;letter-spacing:-.01em;line-height:1.3}
 .stat .sub{margin:1px 0 0;font-size:13.5px;line-height:1.35;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
 .stat .amt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:24px}
-.value{font-size:31px;font-weight:600;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.value{font-family:var(--display);font-size:34px;font-weight:650;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
 .value small{font-size:.6em;font-weight:500;letter-spacing:-.01em;margin-left:1px}
 .delta{display:inline-flex;align-items:center;gap:4px;height:23px;padding:0 9px;border-radius:12px;font-size:12.5px;font-weight:500;background:var(--p3-soft);color:var(--p3);white-space:nowrap}
 .delta.good{background:var(--done-soft);color:var(--done)}.delta.warn{background:var(--p2-soft);color:var(--p2)}.delta.bad{background:var(--p1-soft);color:var(--p1)}
@@ -210,7 +215,7 @@ h2 .ic{color:var(--ink3)}
   .stats3{grid-template-columns:minmax(0,1fr);gap:10px}
   .stats3 .top{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}
   .stats3 .hd{flex:1;min-width:0;flex-direction:row;align-items:center}.stats3 .sicon{width:40px;height:40px}.stats3 .sub{display:none}
-  .stats3 .amt{margin:0;flex-direction:row-reverse;flex-wrap:nowrap}.stats3 .value{font-size:25px}
+  .stats3 .amt{margin:0;flex-direction:row-reverse;flex-wrap:nowrap}.stats3 .value{font-size:27px}
   .stats3 .sfoot{padding:0 14px}
 }
 

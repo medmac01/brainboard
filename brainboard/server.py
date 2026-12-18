@@ -90,7 +90,10 @@ PUBLIC = {"/manifest.webmanifest": ("manifest.webmanifest", "application/manifes
           "/apple-touch-icon.png": ("icon-180.png", "image/png"),
           "/apple-touch-icon-precomposed.png": ("icon-180.png", "image/png"),
           "/static/icon-192.png": ("icon-192.png", "image/png"),
-          "/static/icon-512.png": ("icon-512.png", "image/png")}
+          "/static/icon-512.png": ("icon-512.png", "image/png"),
+          # the version is in the name, so browsers may keep these for good
+          "/static/bricolage-5.3.2-latin.woff2": ("bricolage-5.3.2-latin.woff2", "font/woff2"),
+          "/static/bricolage-5.3.2-latin-ext.woff2": ("bricolage-5.3.2-latin-ext.woff2", "font/woff2")}
 PASSWORD = os.environ.get("BRAINBOARD_PASSWORD", "")
 MAX_BODY = 1 << 20
 MAX_AUDIO = 25 << 20
@@ -278,7 +281,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in PUBLIC:
             name, ctype = PUBLIC[path]
             with open(os.path.join(STATIC, name), "rb") as fh:
-                return self._send(200, fh.read(), ctype)
+                return self._send(200, fh.read(), ctype,
+                                  cache="public, max-age=31536000, immutable" if ctype == "font/woff2" else "no-store")
         if not self._authed():
             return
         if path.startswith(("/api/library", "/api/chats")):
