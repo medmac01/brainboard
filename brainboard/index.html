@@ -1556,15 +1556,15 @@ function renderChart(){
   const b=Array.from({length:n},(_,i)=>{ const from=new Date(start); from.setDate(from.getDate()-(n-1-i)*(wk?7:1)); const to=new Date(from); to.setDate(to.getDate()+(wk?7:1)); return {from,to,all:0,mine:0,done:0} });
   const me=new Set(["me",ACCT.user]);
   for(const a of log){ const t=new Date(a.at), k=b.find(x=>t>=x.from&&t<x.to); if(!k) continue; k.all++; if(me.has(a.who)) k.mine++; if(/status → done/.test(a.text)) k.done++ }
-  const top=Math.max(...b.map(x=>x.all)), step=[1,2,5,10,20,25,50,100,200].find(q=>q*4>=top)||Math.ceil(top/4), max=step*4, tot=b.reduce((a,x)=>a+x.all,0);
+  const top=Math.max(...b.map(x=>x.all)), step=[1,2,3,5,10,15,20,25,30,40,50,75,100,150,200].find(q=>q*4>=top)||Math.ceil(top/4), max=step*4, tot=b.reduce((a,x)=>a+x.all,0);
   const oldest=log.length>=500?new Date(log[log.length-1].at):null, cut=oldest&&oldest>b[0].from;   // the log keeps the last 500 changes
   const f=(d,o)=>d.toLocaleDateString(undefined,o), md={day:"numeric",month:"short"};
   $("#actChart").innerHTML=`<div class="ph" style="margin-bottom:22px"><div><p class="label">Changes in the last ${n} ${wk?"weeks":"days"}</p><div class="value" style="margin-top:4px">${tot}${cut?"+":""}</div></div>
       <div class="r seg"><button data-chart="days" class="${wk?"":"on"}">Days</button><button data-chart="weeks" class="${wk?"on":""}">Weeks</button></div></div>
-    <div class="chart"><div class="y" aria-hidden="true">${[4,3,2,1,0].map(i=>`<span>${i*step}</span>`).join("")}</div>
+    ${!tot?`<div class="empty" style="flex:1;justify-content:center">${ic("pulse","xl")}<span>${log.length?`Quiet lately. The last change was on ${f(new Date(log[0].at),{day:"numeric",month:"long",year:"numeric"})}.`:"No changes yet."}</span></div>`:`<div class="chart"><div class="y" aria-hidden="true">${[4,3,2,1,0].map(i=>`<span>${i*step}</span>`).join("")}</div>
       <div class="plot">${b.map((x,i)=>{ const lab=wk?`Week of ${f(x.from,md)}`:f(x.from,{weekday:"long",...md});
         return `<button class="cb${i===n-1?" now":""}" aria-label="${esc(lab)}: ${x.all} changes"><i style="height:${x.all?Math.max(2,x.all/max*100):0}%"></i><span class="ctip"><u>${esc(lab)}</u><span>Changes<b>${x.all}</b></span><span>By you<b>${x.mine}</b></span><span>By agents and others<b>${x.all-x.mine}</b></span><span>Marked done<b>${x.done}</b></span></span></button>` }).join("")}</div>
-      <div class="x" aria-hidden="true">${b.map((x,i)=>`<span>${wk?((n-1-i)%2?"":f(x.from,md)):(n-1-i)%2?"":x.from.getDate()}</span>`).join("")}</div></div>`;
+      <div class="x" aria-hidden="true">${b.map((x,i)=>`<span>${wk?((n-1-i)%2?"":f(x.from,md)):(n-1-i)%2?"":x.from.getDate()}</span>`).join("")}</div></div>`}`;
 }
 function barHTML(label,its,kind,val){
   const d=its.filter(i=>!isOpen(i)).length, p=weighted(its);
