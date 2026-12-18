@@ -63,6 +63,11 @@ Upgrading from the single-board version: keep `BRAINBOARD_DATA=…/board.json`. 
 becomes the first project (in `projects/` next to it), and the old file is renamed `board.json.migrated`.
 Deleted projects go to `trash/`.
 
+## Images and full screen
+Paste, drop or pick an image in a note, thought or text field: it is saved to the project's files and shown in the text as
+`![caption](F12)` (`![caption|400](F12)` sets a width; web addresses work too). Tap an image to see it large. The
+expand button in an open item, experiment, file or paper (or the `f` key) makes it full screen, and the choice is remembered.
+
 ## Voice input (optional)
 Every note, thought and drawer text field gets a mic button: click to record, click again to stop, and the
 transcript is appended to the field. The server forwards audio to any endpoint that speaks the OpenAI

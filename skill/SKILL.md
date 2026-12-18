@@ -64,6 +64,8 @@ bb -p S file-write F07 --file notes.md        # replace a doc's content (the old
 bb -p S set F03 description="…" tags=a,b related=N05 pinned=yes
 bb -p S file-get F03 -o draft.tex             # download the original
 ```
+- Show a figure inside any text (notes, results, docs, problem/fix…): `file-add plot.png`, then write `![caption](F12)` with
+  the id it printed; `![caption|400](F12)` sets a width in pixels. PNG, JPEG, GIF, WebP and SVG. A web address works too.
 - Describe what you add (`--desc`): a file's description is what the next agent reads in `context`.
 - Write longer findings, plans or summaries that belong to the project as a doc rather than a long note.
 - Don't delete or overwrite the user's files unless asked; edit docs only when the task is about them.

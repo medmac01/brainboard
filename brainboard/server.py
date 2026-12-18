@@ -108,6 +108,8 @@ PROJECT_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(state|version|op)$"
 PFILES_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(upload|link|doc|refetch|search|context)$")
 PFILE_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/files/(F\d{2,5})(/text)?$")
 # served inline; anything else (HTML, SVG, scripts, Office files…) downloads, so an uploaded page can't run here
+# SVG can hold scripts: shown as an image, but opened by itself it is sandboxed and can load nothing
+SVG_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
 INLINE = {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/markdown", "text/csv"}
 
 
@@ -138,11 +140,11 @@ def transcribe(audio, ctype):
 class Handler(BaseHTTPRequestHandler):
     server_version = "brainboard"
 
-    def _send(self, code, body, ctype="application/json", extra=()):
+    def _send(self, code, body, ctype="application/json", extra=(), cache="no-store"):
         raw = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith(("text/", "application/json")) else ""))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -404,12 +406,16 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 f, raw = files.read(m.group(1), m.group(2))
                 mime = f.get("mime") or "application/octet-stream"
-                inline = mime in INLINE and not q.get("download")
+                svg = mime == "image/svg+xml"
+                inline = (mime in INLINE or svg) and not q.get("download")
+                # ?v=<hash> names these exact bytes (the images in texts), so the browser can keep them
+                keep = inline and mime.startswith("image/") and bool(q.get("v")) and f.get("sha256", "").startswith(q["v"])
                 name = re.sub(r"[^\w\-. ]+", "", (f.get("name") or f["title"]).encode("ascii", "ignore").decode()).strip() or f["id"]
                 return self._send(200, raw, mime if inline else "application/octet-stream",
                                   [("Content-Disposition", f'{"inline" if inline else "attachment"}; filename="{name}"; '
                                     f"filename*=UTF-8''{urllib.parse.quote(f.get('name') or name)}")]
-                                  + ([] if inline else [("Content-Security-Policy", "sandbox")]))
+                                  + ([("Content-Security-Policy", SVG_CSP)] if svg else [] if inline else [("Content-Security-Policy", "sandbox")]),
+                                  cache="private, max-age=2592000, immutable" if keep else "no-store")
             slug, what = PFILES_RE.match(path).groups()
             if what == "search":
                 args = (slug, q.get("q", ""), int(q.get("k", 10)), q.get("only", ""))

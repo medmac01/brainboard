@@ -462,6 +462,12 @@ dialog .df{padding:0 22px 18px;display:flex;justify-content:flex-end;gap:8px}
 .scrim.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:var(--panel);border-left:1px solid var(--line);z-index:50;transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:-10px 0 40px rgba(0,0,0,.12)}
 .drawer.on{transform:none}
+/* full screen: the whole window, with the text kept to a readable width */
+.drawer.full{width:100vw;border-left:0}
+.drawer.full .dhead,.drawer.full .dbody{padding-left:max(20px,calc((100% - 960px)/2));padding-right:max(20px,calc((100% - 960px)/2))}
+.drawer.full .mdimg{max-height:78vh;max-height:78dvh}
+.drawer.full #fBody{min-height:calc(100vh - 380px);min-height:calc(100dvh - 380px)}
+@media (max-width:640px){#dFull{display:none}}   /* the drawer already fills a phone */
 .dhead{padding:16px 20px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
 .dhead .rid{padding-top:6px}
 .dtitle{flex:1;border:1px solid transparent;border-radius:8px;padding:3px 6px;margin:-3px -6px;font-size:17px;font-weight:650;line-height:1.35;resize:none;background:none;outline:none;overflow:hidden}
@@ -510,6 +516,21 @@ dialog .df{padding:0 22px 18px;display:flex;justify-content:flex-end;gap:8px}
 .mdview.mono{font-family:inherit}
 .mdview:hover{border-color:var(--line2)}
 .mdview.hidden,.field.hidden{display:none}
+.mdfig{display:block;margin:6px 0}
+.mdimg{display:block;max-width:100%;max-height:440px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:zoom-in}
+.mdcap{display:block;font-size:12.5px;color:var(--ink3);margin-top:4px}
+.mdmiss{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;color:var(--ink3);border:1px dashed var(--line2);border-radius:7px;padding:2px 8px}
+.th .txt.md{white-space:normal}
+.imgbtn{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:9px;height:28px;padding:0 8px}
+.imgbtn:hover{border-color:var(--line2);color:var(--ink)}.imgbtn.busy{color:var(--accent);border-color:var(--accent);cursor:progress}
+.sec h5 .imgbtn{margin-left:auto;height:24px}.sec h5 .mic+.imgbtn{margin-left:0}
+body:not(.voice) .sec h5 .mic+.imgbtn{margin-left:auto}
+#lightbox{width:auto;max-width:none;max-height:none;border:0;background:none;box-shadow:none;margin:auto;padding:0;color:#fff;outline:none}
+#lightbox::backdrop{background:rgba(0,0,0,.86);backdrop-filter:none}
+#lightbox img{display:block;max-width:calc(100vw - 32px);max-height:calc(100dvh - 110px);margin:0 auto;border-radius:6px;background:#fff;cursor:zoom-out}
+#lightbox .lbbar{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:13.5px}
+#lightbox .lbbar:empty{display:none}
+#lightbox button{border:1px solid rgba(255,255,255,.4);background:none;color:#fff;border-radius:9px;min-height:36px;padding:0 14px}
 .danger{color:var(--p1)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(30px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:13.5px;opacity:0;transition:.25s;z-index:60;pointer-events:none;display:flex;gap:8px;align-items:center}
 .toast.on{opacity:1;transform:translateX(-50%)}
@@ -632,7 +653,7 @@ button,a,.row,.bcard,.icard,.pcard{touch-action:manipulation}
   /* Safari zooms the page when a field under 16px gets focus */
   input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea:not(.dtitle){font-size:16px!important}
   .iconbtn{width:40px;height:40px}
-  .btn.small,.pill,.mic,.ghost{min-height:36px}
+  .btn.small,.pill,.mic,.imgbtn,.ghost{min-height:36px}
   .menu a,.menu button{padding-top:10px;padding-bottom:10px}
   /* bigger targets, same look; they grow away from the card so they don't take its taps */
   .mknob::after{content:"";position:absolute;inset:-9px}
@@ -703,6 +724,9 @@ button,a,.row,.bcard,.icard,.pcard{touch-action:manipulation}
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14a1 1 0 0 1 1 1v11l-6 6H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 21v-5a1 1 0 0 1 1-1h5M8 8h8M8 12h5"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5L6 20"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-logo" viewBox="0 0 24 24"><rect x="4" y="5" width="4" height="14" rx="1.6" fill="#fff" stroke="none"/><rect x="10" y="5" width="4" height="9" rx="1.6" fill="#fff" stroke="none" opacity=".82"/><rect x="16" y="5" width="4" height="5" rx="1.6" fill="#fff" stroke="none" opacity=".62"/></symbol>
 </svg>
@@ -857,7 +881,7 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
           <div class="card quick">
             <h2><svg class="ic sm"><use href="#i-bulb"/></svg>Brain dump</h2>
             <textarea id="quickThought" placeholder="Anything on your mind: an idea, a worry, a question for an agent…  (⌘↵ to save)"></textarea>
-            <div class="right"><button class="mic" data-mic="quickThought" title="Dictate"><svg class="ic sm"><use href="#i-mic"/></svg></button><button class="btn primary small" id="quickSave"><svg class="ic sm"><use href="#i-plus"/></svg>Save thought</button></div>
+            <div class="right"><button class="mic" data-mic="quickThought" title="Dictate"><svg class="ic sm"><use href="#i-mic"/></svg></button><button class="imgbtn" data-img="quickThought" title="Add an image" aria-label="Add an image"><svg class="ic sm"><use href="#i-image"/></svg></button><button class="btn primary small" id="quickSave"><svg class="ic sm"><use href="#i-plus"/></svg>Save thought</button></div>
           </div>
           <div class="card bars xside" id="xSide"></div>
           <div class="card bars"><h2><svg class="ic sm"><use href="#i-folder"/></svg>By category</h2><div id="catBars"></div></div>
@@ -942,7 +966,7 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
       <div class="thoughts">
         <div class="card quick" style="margin-bottom:18px">
           <textarea id="thoughtInput" placeholder="Write it down so you can stop holding it in your head…  (⌘↵ to save)"></textarea>
-          <div class="right"><label class="muted" style="font-size:12.5px;margin-right:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="showDoneThoughts"> show handled</label><button class="mic" data-mic="thoughtInput" title="Dictate"><svg class="ic sm"><use href="#i-mic"/></svg></button><button class="btn primary small" id="thoughtSave"><svg class="ic sm"><use href="#i-plus"/></svg>Save</button></div>
+          <div class="right"><label class="muted" style="font-size:12.5px;margin-right:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="showDoneThoughts"> show handled</label><button class="mic" data-mic="thoughtInput" title="Dictate"><svg class="ic sm"><use href="#i-mic"/></svg></button><button class="imgbtn" data-img="thoughtInput" title="Add an image" aria-label="Add an image"><svg class="ic sm"><use href="#i-image"/></svg></button><button class="btn primary small" id="thoughtSave"><svg class="ic sm"><use href="#i-plus"/></svg>Save</button></div>
         </div>
         <div class="card" id="thoughtList"></div>
       </div>
@@ -960,6 +984,8 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
 <div class="ldrop" id="ldrop"><div>Drop PDFs or a .bib file to add them</div></div>
 <input type="file" id="libFile" accept=".pdf,.bib,application/pdf" multiple hidden>
 <input type="file" id="projFile" multiple hidden>
+<input type="file" id="imgFile" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden>
+<dialog id="lightbox" tabindex="-1" aria-label="Image"><img alt=""><div class="lbbar"></div></dialog>
 <input type="file" id="voiceFile" accept="audio/*" capture hidden>
 
 <dialog id="newDlg">
@@ -1019,10 +1045,31 @@ function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem
 function persist(){try{localStorage.setItem("bb.ui",JSON.stringify(ui))}catch(e){}}
 const $ = s => document.querySelector(s);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* images: ![caption](F03) or ![caption](plot.png) is a file of the open project, ![caption](https://…) the web; ![caption|300](…) sets a width */
+let mdRemote=true;
+const isImg = f => !!f&&!!f.blob&&/^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.mime||"");
+const imgSrc = f => fileUrl(f)+"?v="+(f.sha256||"").slice(0,16);
+function mdImage(alt,url){   // both already escaped
+  let w=""; alt=alt.replace(/\|(\d{2,4})$/,(_,n)=>{w=` style="width:${n}px"`;return ""}).trim();
+  let src=url, f=null;
+  if(/^https?:\/\//i.test(url)){
+    if(!mdRemote) return `<a href="${url}" target="_blank" rel="noopener">${ic("image","sm")} ${alt||"image"}</a>`;
+  }else{
+    let name=url; try{ name=decodeURIComponent(url) }catch(e){}
+    name=name.split("/").pop().toLowerCase();
+    f=pfiles().find(x=>x.id.toLowerCase()===name)||pfiles().find(x=>isImg(x)&&esc(x.name||"").toLowerCase()===name);
+    if(!f) return `<span class="mdmiss">${ic("image","sm")}${alt||"Image"}: ${url} isn't in this project's files</span>`;
+    if(!isImg(f)) return `<a data-open="${f.id}" href="${itemHash(f.id)}">${ic(FKIND[f.kind].i,"sm")} ${f.id} ${alt||esc(f.title)}</a>`;
+    src=esc(imgSrc(f));
+  }
+  return `<span class="mdfig"><img class="mdimg" src="${src}" alt="${alt||esc(f?f.title:"image")}"${w}${f?` data-fid="${f.id}"`:""} data-cap="${alt}">${alt?`<span class="mdcap">${alt}</span>`:""}</span>`;
+}
+const noImg = t => (t||"").replace(/!\[([^\]]*)\]\([^)\n]*\)/g,(_,a)=>a.replace(/\|\d+$/,"")||"(image)");
 /* markdown: escape first, then format; enough for notes and results (lists, tables, code, links) */
 function mdInline(t){
   const keep=[]; const stash=h=>`\u0000${keep.push(h)-1}\u0000`;
   t=esc(t).replace(/`([^`]+)`/g,(_,c)=>stash(`<code>${c}</code>`))
+    .replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g,(_,a,u)=>stash(mdImage(a,u)))
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,l,u)=>stash(`<a href="${u}" target="_blank" rel="noopener">${l}</a>`))
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,(_,b,u)=>b+stash(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`))
     .replace(/\*\*(?=\S)(.+?)\*\*/g,"<b>$1</b>").replace(/(^|[^\w])__(?=\S)(.+?)__(?!\w)/g,"$1<b>$2</b>")
@@ -1331,7 +1378,7 @@ function xTime(x){
   return `<span class="xtime">${ago(x.updated)}</span>`;
 }
 const outChip = o => o&&OUTCOME[o]?`<span class="chip out" style="color:${OUTCOME[o].c}">${ic(OUTCOME[o].i)}${OUTCOME[o].label}</span>`:"";
-const firstLine = t => (t||"").split("\n").find(l=>l.trim())||"";
+const firstLine = t => noImg(t).split("\n").find(l=>l.trim())||"";
 function xrowHTML(x,compact){
   const sub=(firstLine(x.results)||firstLine(x.problem)||firstLine(x.setup)).replace(/^\s*(#+|>|[-*+]|\d+[.)])\s+/,"").replace(/\*\*|__|`|~~/g,"");
   return `<div class="xrow" data-id="${x.id}">
@@ -1679,7 +1726,7 @@ function renderNodeDrawer(n,keepNote){
   const back=allRecs().filter(o=>o.id!==n.id&&(o.related||[]).includes(n.id));
   $("#drawer").innerHTML=`<div class="dhead"><span class="rid">${n.id}</span>
       <textarea class="dtitle" id="dTitle" rows="1">${esc(n.title)}</textarea>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="timeline"><span style="color:${kc};font-weight:650">${ic(K.i,"sm")}${K.label}</span><span>${ownerDot(n.by)} added by ${esc(n.by||"?")} ${ago(n.created)}</span>
         <a data-mapgo="${n.id}" style="cursor:pointer">${ic("map","sm")}show on the map</a></div>
@@ -1705,14 +1752,14 @@ function renderNodeDrawer(n,keepNote){
 function renderThoughtDrawer(t){
   const kr=kidRows(t.id);
   $("#drawer").innerHTML=`<div class="dhead"><span class="rid">${t.id}</span><div class="dtitle" style="padding-top:2px">Thought</div>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="timeline"><span style="color:var(--k-thought)">${ic("bulb","sm")}Thought</span><span>${ownerDot(t.who)} by ${esc(t.who)} ${ago(t.at)}</span></div>
       <div class="ctrl" style="margin-top:12px">
         <label>Handled</label><div class="pills"><button class="pill ${t.done?"":"on"}" ${t.done?`data-tdone="${t.id}"`:""}>Open</button><button class="pill ${t.done?"on":""}" style="${t.done?"color:var(--done)":""}" ${t.done?"":`data-tdone="${t.id}"`}>${ic("check","sm")}Handled</button></div>
         <label>On the map</label><div>${parentSelect(t)}</div>
       </div>
-      <div class="sec"><h5>${ic("bulb","sm")}Text</h5><textarea class="field" id="dText" rows="${rows(t.text,3,14)}">${esc(t.text)}</textarea></div>
+      <div class="sec"><h5>${ic("bulb","sm")}Text${micBtn("dText")}</h5>${mdView("dText",t.text,"field")}<textarea class="field${t.text?" hidden":""}" id="dText" rows="${rows(t.text,3,14)}">${esc(t.text)}</textarea></div>
       <div class="sec"><h5>${ic("arrow","sm")}Turn it into</h5><div class="pills">${["question","hypothesis","insight","direction"].map(k=>`<button class="pill" data-tconv="${k}"><span style="color:var(--k-${k});display:flex">${ic(KIND[k].i,"sm")}</span>${KIND[k].label}</button>`).join("")}
         <button class="pill" data-tpromote="${t.id}"><span style="color:var(--k-item);display:flex">${ic("todo","sm")}</span>Task</button></div>
         <div class="muted" style="font-size:12px;margin-top:6px">Keeps its place on the map and marks the thought handled.</div></div>
@@ -1721,7 +1768,7 @@ function renderThoughtDrawer(t){
     </div>`;
 }
 async function convertThought(t,kind){
-  const lines=t.text.trim().split("\n"), title=lines[0].slice(0,110), body=(lines.length>1||lines[0].length>110)?t.text.trim():"";
+  const lines=t.text.trim().split("\n"), title=firstLine(t.text).trim().slice(0,110), body=(lines.length>1||lines[0].length>110||title!==lines[0])?t.text.trim():"";
   await api({op:"add",coll:"nodes",fields:Object.assign({title,kind,body},t.parent?{parent:t.parent}:{})});
   const nid=S.last;
   for(const r of allRecs().filter(r=>r.parent===t.id)) await setParent(r.id,nid);
@@ -1733,7 +1780,7 @@ function renderThoughts(){
   const ts=(S.thoughts||[]).filter(t=>show||!t.done);
   $("#thoughtList").innerHTML=ts.length?ts.map(t=>`<div class="th ${t.done?"done":""}">
      <button class="check ${t.done?"on":""}" data-tdone="${t.id}" title="Handled">${ic("check")}</button>
-     <div><div class="txt">${esc(t.text)}</div><div class="who">${ownerDot(t.who)}${esc(t.who)} · ${ago(t.at)}</div></div>
+     <div><div class="txt md">${md(t.text)}</div><div class="who">${ownerDot(t.who)}${esc(t.who)} · ${ago(t.at)}</div></div>
      <div class="acts"><button class="ghost" data-tpromote="${t.id}" title="Turn into a tracked item">${ic("arrow","sm")}item</button><button class="ghost" data-tdel="${t.id}" title="Delete">${ic("trash","sm")}</button></div></div>`).join("")
     :emptyHTML("bulb","Your head is clear. Nothing here.");
 }
@@ -1857,6 +1904,13 @@ function notesHTML(it,keepNote){
         <div class="right">${micBtn("noteInput")}<button class="btn primary small" id="notePost">${ic("msg","sm")}Post note</button></div>
       </div>`;
 }
+const fullTitle = () => ui.full?"Exit full screen (F)":"Full screen (F)";
+const dBtns = () => `<button class="iconbtn" id="dFull" title="${fullTitle()}" aria-label="Full screen" aria-pressed="${!!ui.full}">${ic(ui.full?"collapse":"expand")}</button><button class="iconbtn" id="dClose" title="Close (Esc)" aria-label="Close">${ic("x")}</button>`;
+function setFull(on){   // remembered, so the next item opens the same way
+  ui.full=!!on; persist(); $("#drawer").classList.toggle("full",ui.full);
+  const b=$("#dFull"); if(b){ b.innerHTML=ic(ui.full?"collapse":"expand"); b.title=fullTitle(); b.setAttribute("aria-pressed",ui.full) }
+  document.querySelectorAll("#drawer textarea.dtitle").forEach(autosize);
+}
 const mdView = (id,t,cls) => t?`<div class="${cls} md mdview" data-mdedit="${id}" title="Click to edit">${md(t)}</div>`:"";
 function mdEdit(id){const ta=document.getElementById(id), v=$(`[data-mdedit="${id}"]`); if(!ta)return;
   v?.classList.add("hidden"); ta.classList.remove("hidden"); ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length)}
@@ -1866,7 +1920,7 @@ function renderExpDrawer(x,keepNote){
   const back=exps().filter(o=>o.id!==x.id&&(o.related||[]).includes(x.id));
   $("#drawer").innerHTML=`<div class="dhead"><span class="rid">${x.id}</span>
       <textarea class="dtitle" id="dTitle" rows="1">${esc(x.title)}</textarea>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="timeline">${ic("flask","sm")}<span>Experiment</span><a data-mapgo="${x.id}" style="cursor:pointer">${ic("map","sm")}on the map</a>
         ${x.started?`<span>${ic("play","sm")}started ${ago(x.started)}</span>`:""}
@@ -1913,7 +1967,7 @@ function renderDrawer(id){
   const src=(it.sources||[]).map(s=>{const k=s[0];const m=S.meta.sources?.[k];return `<span class="chip tag" title="${esc(m?m.desc:"")}">${esc(m?m.label:k)} · ${esc(s.slice(1).replace(/^-/,""))}</span>`}).join("");
   D.innerHTML=`<div class="dhead"><span class="rid">${it.id}</span>
       <textarea class="dtitle" id="dTitle" rows="1">${esc(it.title)}</textarea>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="ctrl">
         <label>Status</label><div class="pills">${Object.entries(STATUS).map(([k,v])=>`<button class="pill ${it.status===k?"on":""}" data-set-status="${k}" style="${it.status===k?`color:${v.c}`:""}"><span style="color:${v.c};display:flex">${ic(v.i,"sm")}</span>${v.label}</button>`).join("")}</div>
@@ -1926,8 +1980,8 @@ function renderDrawer(id){
       </div>
       ${it.location?`<div class="sec"><h5>${ic("pin","sm")}Location</h5><div>${esc(it.location)}</div>${(it.tex||[]).length?`<div class="muted" style="font-size:12.5px;margin-top:3px">Files: ${it.tex.map(t=>`<code>${esc(t)}</code>`).join(", ")}</div>`:""}</div>`:""}
       ${it.anchor?`<div class="sec"><h5>${ic("quote","sm")}Quoted text</h5><p class="quote">${esc(it.anchor)}</p></div>`:""}
-      <div class="sec"><h5>${ic("alert","sm")}Problem${micBtn("dIssue")}</h5><textarea class="field" id="dIssue" rows="${Math.min(10,Math.max(3,Math.ceil((it.issue||"").length/80)))}" placeholder="What's wrong / what's needed…">${esc(it.issue)}</textarea></div>
-      <div class="sec"><h5>${ic("spark","sm")}Suggested fix${micBtn("dFix")}</h5><textarea class="field fixbox" id="dFix" rows="${Math.min(14,Math.max(3,Math.ceil((it.fix||"").length/80)+ (it.fix||"").split("\n").length-1))}" placeholder="What to do…">${esc(it.fix)}</textarea></div>
+      <div class="sec"><h5>${ic("alert","sm")}Problem${micBtn("dIssue")}</h5>${mdView("dIssue",it.issue,"field")}<textarea class="field${it.issue?" hidden":""}" id="dIssue" rows="${Math.min(10,Math.max(3,Math.ceil((it.issue||"").length/80)))}" placeholder="What's wrong / what's needed…">${esc(it.issue)}</textarea></div>
+      <div class="sec"><h5>${ic("spark","sm")}Suggested fix${micBtn("dFix")}</h5>${mdView("dFix",it.fix,"field fixbox")}<textarea class="field fixbox${it.fix?" hidden":""}" id="dFix" rows="${Math.min(14,Math.max(3,Math.ceil((it.fix||"").length/80)+ (it.fix||"").split("\n").length-1))}" placeholder="What to do…">${esc(it.fix)}</textarea></div>
       ${src?`<div class="sec"><h5>${ic("link","sm")}Sources</h5><div class="srcs">${src}</div></div>`:""}
       ${kidRows(it.id)?`<div class="sec"><h5>${ic("map","sm")}Below it on the map</h5><div class="card list" style="padding:4px">${kidRows(it.id)}</div></div>`:""}
       ${linked.length?`<div class="sec"><h5>${ic("flask","sm")}Experiments (${linked.length})</h5><div class="card list xside">${linked.map(x=>xrowHTML(x,true).replace("<span class=\"rmeta\">",`<span class="rmeta">${outChip(x.outcome)}`)).join("")}</div></div>`:""}
@@ -1942,9 +1996,12 @@ function autosize(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
 const upd = (id,fields)=>api({op:"update",id,fields});
 const FIELD_MAP={dBody:"body",fTitle:"title",fDesc:"description",fTags:"tags",fRelated:"related",dTitle:"title",dIssue:"issue",dFix:"fix",dProblem:"problem",dSetup:"setup",dResults:"results",dWhere:"location",dRelated:"related"};
 
+$("#drawer").classList.toggle("full",!!ui.full);
+
 /* ---------- voice input ---------- */
 let rec=null, busyMic=null, httpsPort=0;
-const micBtn = t => `<button class="mic" data-mic="${t}" title="Dictate">${ic("mic","sm")}</button>`;
+const imgBtn = t => view==="project"&&openKind==="rec"?`<button class="imgbtn" data-img="${t}" title="Add an image (or paste one into the text)" aria-label="Add an image">${ic("image","sm")}</button>`:"";
+const micBtn = (t,imgOnly) => (imgOnly?"":`<button class="mic" data-mic="${t}" title="Dictate">${ic("mic","sm")}</button>`)+imgBtn(t);
 function syncMic(){
   document.querySelectorAll("[data-mic]").forEach(b=>{
     const t=b.dataset.mic, on=rec&&rec.target===t, busy=busyMic===t;
@@ -2000,6 +2057,7 @@ function insertTranscript(target,text){
   if(!el){ navigator.clipboard?.writeText(text).catch(()=>{}); toast("Box closed; transcript copied to clipboard","copy"); return }
   el.value += (el.value && !/\s$/.test(el.value) ? " " : "") + text;
   el.dispatchEvent(new Event("input",{bubbles:true}));
+  if(target==="dText"&&openId){ api({op:"thought_update",id:openId,fields:{text:el.value.trim()}}); toast("Added","mic"); return }
   const f=FIELD_MAP[target];
   if(IFIELDS[target] && openKind==="idea") libApi({op:"idea_update",id:openId,fields:{[IFIELDS[target]]:el.value.trim()}});
   else if(f && openId) upd(openId,{[f]:el.value.trim()});   // drawer fields: save now, a live refresh would otherwise drop it
@@ -2012,6 +2070,60 @@ fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(c=>{document.body
   ACCT={user:c.user||"me", admin:c.admin!==false, accounts:c.accounts||[]};
   if(ACCT.accounts.length){ const u=$("#userChip"); u.textContent=ACCT.user; u.hidden=false; if(view==="project"&&S&&curTab()==="settings") renderSettings() }
   chatOn=!!c.chat; $("#chatTabBtn").style.display=chatOn?"":"none"; document.body.classList.toggle("chaton",chatOn); if(chatOn&&view==="library") renderLibrary()}).catch(()=>{});
+
+/* ---------- images in text: pick, paste or drop; each becomes a project file, shown with ![](F12) ---------- */
+const IMG_FIELDS=["noteInput","dBody","dIssue","dFix","dProblem","dSetup","dResults","fDesc","fBody","dText","quickThought","thoughtInput"];
+const imgField = el => el&&el.tagName==="TEXTAREA"&&IMG_FIELDS.includes(el.id)&&view==="project"&&(openKind==="rec"||!el.closest("#drawer"))?el:null;
+const imgFiles = fs => [...(fs||[])].filter(f=>/^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(f.type));
+let imgTarget=null;
+async function addImages(target,fs){
+  const slug=cur, rec_=openId, ta=document.getElementById(target), inDrawer=!!ta?.closest("#drawer"), at=ta?ta.selectionEnd:0, ids=[];
+  document.querySelectorAll(`[data-img="${target}"]`).forEach(b=>b.classList.add("busy"));
+  for(const f of fs){
+    toast(`Uploading ${f.name||"image"}…`,"upload");
+    const ext={"image/jpeg":"jpg","image/svg+xml":"svg"}[f.type]||f.type.split("/")[1];
+    // pasted and camera images all arrive as "image.png": give them a name that can be told apart
+    const name=!f.name||/^image\.\w+$/i.test(f.name)?`image ${new Date().toLocaleString("sv").replace(/:/g,".")}.${ext}`:f.name;
+    const q=new URLSearchParams({who:ME}); if(inDrawer&&/^[A-SU-Z]/.test(rec_||"")&&rec_[0]!=="F") q.set("related",rec_);
+    try{
+      const r=await fetch(`/api/p/${encodeURIComponent(slug)}/upload?${q}`,{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Filename":encodeURIComponent(name)},body:f});
+      const j=await r.json().catch(()=>({error:"bad response"})); if(!r.ok) throw new Error(j.error||r.status);
+      ids.push(j.id); if(cur===slug){ S=j; version=j.version }
+    }catch(e){ toast(`${name}: ${e.message}`,"alert") }
+  }
+  document.querySelectorAll(`[data-img="${target}"]`).forEach(b=>b.classList.remove("busy"));
+  if(!ids.length) return;
+  const el=document.getElementById(target);
+  if(cur!==slug||!el||inDrawer&&openId!==rec_){ toast(`Saved to Files as ${ids.join(", ")}`,"image"); return }
+  const typing=document.activeElement===el, p=Math.min(typing?el.selectionEnd:at,el.value.length), a=el.value.slice(0,p), b=el.value.slice(p);
+  const txt=(a&&!a.endsWith("\n")?"\n":"")+ids.map(i=>`![](${i})`).join("\n")+(b.startsWith("\n")?"":"\n");
+  el.value=a+txt+b; el.setSelectionRange(p+txt.length,p+txt.length);
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+  if(inDrawer&&!typing&&target!=="noteInput") el.dispatchEvent(new FocusEvent("focusout",{bubbles:true}));   // nobody is editing: save now
+  else if(inDrawer) pendingRefresh=true;
+  else render();
+  toast(`Added ${ids.join(", ")}`,"image");
+}
+$("#imgFile").onchange=e=>{ const fs=imgFiles(e.target.files), t=imgTarget; e.target.value=""; if(fs.length&&t) addImages(t,fs) };
+document.addEventListener("paste",e=>{ const el=imgField(e.target), fs=el?imgFiles(e.clipboardData.files):[];
+  if(!fs.length||e.clipboardData.getData("text/plain").trim()) return;   // Office apps add a picture of copied text: the text wins
+  e.preventDefault(); addImages(el.id,fs) });
+document.addEventListener("dragover",e=>{ if(imgField(e.target)&&[...e.dataTransfer.types].includes("Files")) e.preventDefault() });
+document.addEventListener("drop",e=>{ const el=imgField(e.target), fs=el?imgFiles(e.dataTransfer.files):[]; if(!fs.length) return;
+  e.preventDefault(); e.stopPropagation(); dragDepth=0; $("#ldrop").classList.remove("on"); addImages(el.id,fs) });
+/* tap an image to see it large */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-img]");
+  if(b){ e.preventDefault(); e.stopPropagation(); if(!b.classList.contains("busy")){ imgTarget=b.dataset.img; $("#imgFile").click() } return }
+  const im=e.target.closest(".mdimg"); if(!im) return;
+  e.preventDefault(); e.stopPropagation();
+  const L=$("#lightbox"), id=im.dataset.fid; L.querySelector("img").src=im.src; L.querySelector("img").alt=im.alt;
+  L.querySelector(".lbbar").innerHTML=(im.dataset.cap?`<span>${esc(im.dataset.cap)}</span>`:"")+(id?`<button data-lbopen="${id}">Open ${id}</button>`:"")+`<button>Close</button>`;
+  L.showModal(); L.focus();
+},true);
+$("#lightbox").onclick=e=>{ const o=e.target.closest("[data-lbopen]"); $("#lightbox").close(); if(o&&findRec(o.dataset.lbopen)) openDrawer(o.dataset.lbopen) };
+document.addEventListener("error",e=>{ const im=e.target; if(!im.classList?.contains("mdimg")) return;
+  const s=document.createElement("span"); s.className="mdmiss"; s.innerHTML=`${ic("image","sm")}<a href="${esc(im.src)}" target="_blank" rel="noopener">${esc(im.alt)}</a> couldn't be loaded`; im.replaceWith(s) },true);
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
@@ -2042,7 +2154,7 @@ document.addEventListener("click",e=>{
   if(d.id){openDrawer(d.id)}
 });
 async function promote(th){
-  const title=th.text.split("\n")[0].slice(0,110);
+  const title=firstLine(th.text).trim().slice(0,110);
   await api({op:"add",fields:Object.assign({title,issue:th.text,priority:"P2"},th.parent?{parent:th.parent}:{})});
   const it=S.items[S.items.length-1];
   for(const r of allRecs().filter(r=>r.parent===th.id)) await setParent(r.id,it.id);
@@ -2051,6 +2163,7 @@ async function promote(th){
 $("#scrim").onclick=()=>closeDrawer();
 $("#drawer").addEventListener("click",e=>{
   if(e.target.closest("#dClose")) closeDrawer();
+  if(e.target.closest("#dFull")){ setFull(!ui.full); return }
   if(openKind==="paper"){ paperDrawerClick(e); return }
   if(openKind==="idea"){ ideaDrawerClick(e); return }
   if(openKind==="topic"){ topicDrawerClick(e); return }
@@ -2075,7 +2188,9 @@ $("#drawer").addEventListener("focusout",e=>{
   if(openKind!=="rec"){ ({idea:ideaFocusout,topic:topicFocusout}[openKind]||paperFocusout)(e); if(pendingRefresh && !$("#drawer").contains(e.relatedTarget)){pendingRefresh=false;refresh()} return }
   const it=findRec(openId); if(!it) return;
   if(e.target.id==="fBody"){ docFocusout(e,it); return }
-  if(e.target.id==="dText"){ if(e.target.value.trim()&&e.target.value.trim()!==it.text) api({op:"thought_update",id:it.id,fields:{text:e.target.value.trim()}}); return }
+  if(e.target.id==="dText"){ const v=e.target.value.trim(), tv=$('[data-mdedit="dText"]');
+    if((!v||v===it.text)&&tv){ e.target.value=it.text; e.target.classList.add("hidden"); tv.classList.remove("hidden") }
+    if(v&&v!==it.text) api({op:"thought_update",id:it.id,fields:{text:e.target.value.trim()}}); return }
   const f=FIELD_MAP[e.target.id];
   const curv=Array.isArray(it[f])?it[f].join(", "):(it[f]||"");
   const mv=$(`[data-mdedit="${e.target.id}"]`);
@@ -2121,8 +2236,10 @@ $("#themeBtn").onclick=()=>{const r=document.documentElement;r.dataset.theme=isD
 try{const th=localStorage.getItem("bb.theme");if(th)document.documentElement.dataset.theme=th}catch(e){}
 syncThemeIcon();
 document.addEventListener("keydown",e=>{
+  if($("#lightbox").open) return;   // Esc closes the image, not the drawer under it
   if(e.key==="Escape"){ if(rec){stopRec(true);return} if(openId){closeDrawer();return} if(mapAddFor!==null){closeAdd();return} closeMenu(); }
   if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || $("#newDlg").open) return;
+  if(openId&&e.key==="f"){e.preventDefault();setFull(!ui.full);return}
   if(e.key==="g"){go("#/");return}
   if(view==="library"&&e.key==="/"){e.preventDefault();$("#lq").focus();return}
   if(view!=="project") return;
@@ -2279,7 +2396,7 @@ function renderPaperDrawer(){
     :`<div class="muted" style="font-size:13px">No card yet. Ask an agent: <code>read ${p.id} and write its card</code>.</div>`;
   D.innerHTML=`<div class="dhead"><span class="rid">${p.id}</span>
       <textarea class="dtitle" id="lTitle" rows="1">${esc(p.title)}</textarea>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="timeline">${ic("book","sm")}<span>${esc([authShort(p),p.year].filter(Boolean).join(" · "))}</span>${p.venue?`<span title="${esc(p.venue)}">${esc(venueShort(p.venue))}</span>`:""}
         ${p.pdf?`<span>${ic("file","sm")}${p.pages} pages</span>`:""}<span>${ic("clock","sm")}added ${ago(p.added)}</span></div>
@@ -2398,7 +2515,7 @@ window.addEventListener("drop",e=>{ if(!dropOK()||!e.dataTransfer.files.length) 
 
 /* ---------- project files & resources (F ids: uploads, links and docs, with their text extracted) ---------- */
 const FKIND = {file:{label:"File",i:"file"}, link:{label:"Link",i:"link"}, doc:{label:"Doc",i:"book"}};
-const INLINE_MIME = ["application/pdf","image/png","image/jpeg","image/gif","image/webp","text/plain","text/markdown","text/csv"];
+const INLINE_MIME = ["application/pdf","image/png","image/jpeg","image/gif","image/webp","image/svg+xml","text/plain","text/markdown","text/csv"];
 const pfiles = () => (S&&S.files)||[];
 const fileUrl = (f,dl) => `/api/p/${encodeURIComponent(cur)}/files/${f.id}${dl?"?download=1":""}`;
 const fsize = n => n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1)+" MB";
@@ -2468,22 +2585,26 @@ function renderFileDrawer(f,keepNote){
   let content;
   if(f.kind==="doc") content=tx===null?`<div class="muted">Loading…</div>`
     :`${keepBody===null&&tx?mdView("fBody",tx,"field"):""}<textarea class="field mono${keepBody===null&&tx?" hidden":""}" id="fBody" data-key="${esc(key)}" rows="${rows(keepBody??tx,8,28)}" placeholder="Write in Markdown. It saves when you click away.">${esc(keepBody??tx??"")}</textarea>`;
+  else if(isImg(f)&&!f.chars) content="";
+  else if(f.chars&&(f.mime==="text/markdown"||/\.(md|markdown)$/i.test(f.name||""))) content=tx===null?`<div class="muted">Loading…</div>`:`<div class="md">${md(full?tx:tx.slice(0,20000))}</div>`
+    +(tx.length>20000?`<button class="ghost" data-fmore style="margin-top:6px">${full?"Show less":`Show all ${Math.round(tx.length/1000)}k characters`}</button>`:"");
   else if(!f.chars) content=`<div class="muted" style="font-size:13px">${f.kind==="link"&&!f.blob?"The page couldn't be fetched, so only the link is kept. Try Refetch, or describe it below.":"No text could be extracted from this file. Describe it below so agents know what it is."}</div>`;
   else content=tx===null?`<div class="muted">Loading…</div>`:`<pre class="ftext">${esc(full?tx:tx.slice(0,6000))}</pre>`
     +(tx.length>6000?`<button class="ghost" data-fmore style="margin-top:6px">${full?"Show less":`Show all ${Math.round(tx.length/1000)}k characters`}</button>`:"");
   D.innerHTML=`<div class="dhead"><span class="rid">${f.id}</span>
       <textarea class="dtitle" id="fTitle" rows="1">${esc(f.title)}</textarea>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="timeline">${ic(K.i,"sm")}<span>${K.label}</span>${fmeta(f)?`<span>${esc(fmeta(f))}</span>`:""}<span>${ic("clock","sm")}added ${ago(f.added)} by ${esc(f.by||"?")}</span></div>
       <div class="pacts" style="margin-top:12px">${acts}</div>
+      ${isImg(f)?`<div style="margin:14px 0 18px"><img class="mdimg" src="${esc(imgSrc(f))}" alt="${esc(f.title)}"><div class="hint">Show it in any text with <code>![caption](${f.id})</code></div></div>`:""}
       <div class="ctrl">
         <label>Tags</label><input class="inp" id="fTags" value="${esc((f.tags||[]).join(", "))}" placeholder="comma-separated">
         <label>For items</label><input class="inp" id="fRelated" value="${esc((f.related||[]).join(", "))}" placeholder="item or experiment ids, e.g. N05, X02">
         <label>On the map</label><div>${parentSelect(f)}</div>
       </div>
       <div class="sec"><h5>${ic("user","sm")}Description${micBtn("fDesc")}</h5>${mdView("fDesc",f.description,"field")}<textarea class="field${f.description?" hidden":""}" id="fDesc" rows="${rows(f.description,2,10)}" placeholder="What it is and why it matters for the project…">${esc(f.description)}</textarea></div>
-      <div class="sec"><h5>${ic("file","sm")}${f.kind==="doc"?"Content":"Extracted text"}</h5>${content}</div>
+      ${content?`<div class="sec"><h5>${ic("file","sm")}${f.kind==="doc"?"Content"+micBtn("fBody",true):"Extracted text"}</h5>${content}</div>`:""}
       ${notesHTML(f,keepNote)}
       <div class="sec" style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
         <span class="muted" style="font-size:12px;display:flex;gap:5px;align-items:center">${ic("clock","sm")}Updated ${ago(f.updated)}</span>
@@ -2567,7 +2688,7 @@ const ISTAT = {raw:{label:"Raw",c:"var(--todo)",i:"bulb"}, promising:{label:"Pro
   pursuing:{label:"Pursuing",c:"var(--doing)",i:"play"}, parked:{label:"Parked",c:"var(--skip)",i:"archive"}, dropped:{label:"Dropped",c:"var(--blocked)",i:"xcircle"}};
 const ideas = () => (LB && LB.ideas) || [];
 const findIdea = id => ideas().find(i=>i.id===id);
-const plain = t => (t||"").replace(/\*\*|__|`|~~|^#+\s*|^\s*[-*+]\s+/gm,"").replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g,"");
+const plain = t => noImg(t).replace(/\*\*|__|`|~~|^#+\s*|^\s*[-*+]\s+/gm,"").replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g,"");
 const paperChip = id => { const p=findPaper(id); return `<span class="chip paper" data-openpaper="${esc(id)}" title="${esc(p?p.title:"unknown paper")}">${esc(p?(p.short||id):id)}</span>` };
 function icardHTML(i){
   return `<div class="icard" draggable="true" data-iid="${i.id}"><div style="display:flex;gap:6px;align-items:center"><span class="rid">${i.id}</span>
@@ -2610,7 +2731,7 @@ function renderIdeaDrawer(){
   const live=P.filter(x=>!x.archived||(i.projects||[]).includes(x.slug));
   D.innerHTML=`<div class="dhead"><span class="rid">${i.id}</span>
       <textarea class="dtitle" id="iTitle" rows="1">${esc(i.title)}</textarea>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="timeline">${ic("bulb","sm")}<span>Idea</span><span>${ownerDot(i.by)} by ${esc(i.by||"?")}</span><span>${ic("clock","sm")}added ${ago(i.added)}</span>${i.updated!==i.added?`<span>updated ${ago(i.updated)}</span>`:""}</div>
       <div class="ctrl" style="margin-top:12px">
@@ -2744,7 +2865,8 @@ function citeLinks(html){ // P12 (Short) p.7 → opens the PDF at that page; P12
 function scopeLabel(sc){ sc=sc||{}; if(sc.topic&&findTopic(sc.topic)) return `${sc.topic} ${findTopic(sc.topic).title}`; if(sc.paper&&findPaper(sc.paper)) return `${sc.paper} ${findPaper(sc.paper).short||findPaper(sc.paper).title}`; return "Whole library" }
 function stepHTML(m){ const err=(m.content||"").startsWith("error:");
   return `<details class="cstep${err?" err":""}"><summary>${ic(err?"alert":m.name==="find"||m.name==="grep"?"search":m.name==="read_pages"?"file":m.name==="topic_context"?"map":"book","sm")}${esc(m.label||m.name)} <span>· ${Math.round((m.content||"").length/100)/10}k chars</span></summary><pre>${esc((m.content||"").slice(0,4000))}${(m.content||"").length>4000?"\n…":""}</pre></details>` }
-function botHTML(m,i){ return `<div class="cmsg bot"><div class="who">${ic("bot","sm")} ${esc(m.model||"assistant")}</div><div class="md">${citeLinks(md(m.content||""))}</div>
+const mdChat = t => { mdRemote=false; try{ return citeLinks(md(t)) } finally{ mdRemote=true } };   // written from papers' text: a web image's address could carry data out, so it stays a link
+function botHTML(m,i){ return `<div class="cmsg bot"><div class="who">${ic("bot","sm")} ${esc(m.model||"assistant")}</div><div class="md">${mdChat(m.content||"")}</div>
   ${i!=null?`<div class="acts"><button class="btn small" data-ccopy="${i}">${ic("copy","sm")}Copy</button><button class="btn small" data-cnote="${i}">${ic("msg","sm")}Save as note</button></div>`:""}</div>` }
 function renderChat(){
   if(!chatOn){ $("#chatMsgs").innerHTML=emptyHTML("msg","Chat isn't configured on this server (BRAINBOARD_LLM_URL)."); return }
@@ -2767,13 +2889,13 @@ function renderChat(){
   for(let i=0;i<ms.length;i++){ const m=ms[i];
     if(m.role==="user") out.push(`<div class="cmsg user md">${md(m.content)}</div>`);
     else if(m.role==="tool"){ const run=[]; while(i<ms.length&&(ms[i].role==="tool"||(ms[i].role==="assistant"&&ms[i].tool_calls&&!ms[i].content))){ if(ms[i].role==="tool") run.push(stepHTML(ms[i])); i++ } i--; out.push(`<div class="csteps">${run.join("")}</div>`) }
-    else if(m.role==="assistant"&&m.tool_calls){ if(m.content) out.push(`<div class="cmsg bot"><div class="md muted">${citeLinks(md(m.content))}</div></div>`) }
+    else if(m.role==="assistant"&&m.tool_calls){ if(m.content) out.push(`<div class="cmsg bot"><div class="md muted">${mdChat(m.content)}</div></div>`) }
     else if(m.role==="assistant"&&m.error) out.push(`<div class="cstep err">${ic("alert","sm")} ${esc(m.model||"")} failed: ${esc(m.error.slice(0,240))}</div>`);
     else if(m.role==="assistant") out.push(botHTML(m,i));
   }
   if(live){ const L=chatLive;
     out.push(`<div class="csteps">${L.steps.map(s=>`<div class="cstep${s.error?" err":""}">${ic(s.done?(s.error?"alert":"check"):"loader",s.done?"sm":"sm spin")} ${esc(s.label)}</div>`).join("")}${L.thinking&&!L.text?`<div class="cstep">${ic("loader","sm spin")} thinking…</div>`:""}</div>`);
-    out.push(`<div class="cmsg bot"><div class="who">${ic("bot","sm")} ${esc(L.model)}</div><div class="md">${L.text?citeLinks(md(L.text)):""}<span class="typing"></span></div></div>`);
+    out.push(`<div class="cmsg bot"><div class="who">${ic("bot","sm")} ${esc(L.model)}</div><div class="md">${L.text?mdChat(L.text):""}<span class="typing"></span></div></div>`);
   }
   const box=$("#chatMsgs"), atEnd=box.getBoundingClientRect().bottom<=innerHeight+80;
   box.innerHTML=out.join("")||emptyHTML("msg",`Ask anything about ${esc(scopeLabel(c.scope))}.`);
@@ -2912,7 +3034,7 @@ function renderTopicDrawer(){
   const inside=new Set(tSubtree(t.id));
   D.innerHTML=`<div class="dhead"><span class="rid">${t.id}</span>
       <textarea class="dtitle" id="tTitle" rows="1">${esc(t.title)}</textarea>
-      <button class="iconbtn" id="dClose" title="Close (Esc)">${ic("x")}</button></div>
+      ${dBtns()}</div>
     <div class="dbody">
       <div class="timeline">${ic("map","sm")}<span>Topic</span><span>${ownerDot(t.by)} by ${esc(t.by||"?")}</span><span>${ic("clock","sm")}added ${ago(t.added)}</span>${t.updated!==t.added?`<span>updated ${ago(t.updated)}</span>`:""}</div>
       <div class="ctrl" style="margin-top:12px">
