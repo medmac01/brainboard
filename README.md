@@ -108,6 +108,8 @@ python3 brainboard/cli.py -p thesis set X01 status=done outcome=worked results="
 python3 brainboard/cli.py -p thesis project-set color=#0e8f87 archived=yes
 python3 brainboard/cli.py -p thesis file-add draft.tex review.pdf --desc "…" | file-add --url https://… | file-add --doc "Notes" --file n.md
 python3 brainboard/cli.py -p thesis files | file-text F03 --pages 2 | file-get F03 | file-write F07 --file n.md
+python3 brainboard/cli.py -p thesis draft-add ~/papers/ccs27 --venue "CCS 2027" --deadline 2027-01-14   # a LaTeX folder on this computer
+python3 brainboard/cli.py -p thesis drafts | draft-sync [D01 | --all] | draft-text D01 FILE --lines 1-80 | draft-diff D01 | draft-pdf D01
 python3 brainboard/cli.py -p thesis search "what did reviewer 2 ask?" [--only files,items] | context [--brief | --full]
 python3 brainboard/cli.py paper-add arxiv:2401.12345 --projects thesis   # or --pdf file.pdf, --bib refs.bib
 python3 brainboard/cli.py papers | show P03 | paper-text P03 --pages 2-4 | grep '"query graph" LLM'
@@ -130,6 +132,12 @@ description, mime, size, sha256, blob, pages, lines, chars, tags, related, pinne
 A file's bytes live in `<home>/files/<slug>/<sha16>.<ext>` with its extracted text next to it (`<sha16>.text`; PDF
 pages and slides separated by form feeds); deleted or replaced content goes to `<home>/trash/`.
 
+`drafts[]` (id D…, uid, title, venue, status drafting/review/submitted/revision/accepted/published/parked, deadline, link,
+path, repo, description, tags, related, pinned, notes[], versions[] {n, at, who, pages, words, commit, dirty, stale, changed[], …})
+are the project's LaTeX papers. `draft-sync` sends a snapshot from the computer that holds the folder: the main `.tex`, what it
+`\input`s, its `.bib` files and the built PDF, kept in `<home>/drafts/<slug>/<D id>/` (the last 40 versions). Which folder a draft
+syncs from is stored only on that computer (`~/.config/brainboard/drafts.json`), so editing the board can't redirect a sync.
+
 `<home>/library/library.json` = `papers[]` (id P…, title, short, authors, year, venue, doi, arxiv, url, abstract,
 bibkey, tags, projects, reading to-read/skimmed/read/key, summary, card{tldr, problem, approach, contributions,
 evaluation, limitations, gaps, questions, datasets[], metrics[]}, topics (first = main), notes[], pdf, pages) · `activity[]`; the PDFs
@@ -140,4 +148,5 @@ title, parent topic id, position, questions, notes[]).
 HTTP API: `GET /api/library`, `POST /api/library/op|upload|import|bib|refresh`, `GET /api/library/pdf|text/<id>`,
 `GET /api/library/grep|bib`, `GET /api/library/context/<C id>`, `GET /api/library/find?q=…[&format=md]`; `GET|POST /api/chats`, `GET|POST /api/chats/<K id>`, `POST /api/chats/<K id>/send` (SSE); `GET /api/projects`, `POST /api/projects` (`create`/`delete`), `GET /api/p/<slug>/state|version`,
 `POST /api/p/<slug>/op`, `POST /api/p/<slug>/upload|link|doc|refetch`, `GET /api/p/<slug>/files/<F id>[/text]`,
+`POST /api/p/<slug>/draft`, `GET /api/p/<slug>/drafts/<D id>[/pdf|source|text|diff]`,
 `GET /api/p/<slug>/search?q=…[&format=md]`, `GET /api/p/<slug>/context?level=brief|normal|full`.

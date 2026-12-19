@@ -33,6 +33,7 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
 import core
+import drafts
 import library
 
 MAX_FILE = 50 << 20
@@ -339,8 +340,8 @@ def text(slug, fid, pages="", lines=""):
 
 # ---------- searching a whole project ----------
 
-TYPES = {"N": "item", "E": "item", "X": "experiment", "M": "map node", "T": "thought", "F": "file", "P": "paper", "I": "idea"}
-ONLY = {"items": "N", "experiments": "X", "map": "M", "thoughts": "T", "files": "F", "papers": "P", "ideas": "I"}
+TYPES = {"N": "item", "E": "item", "X": "experiment", "M": "map node", "T": "thought", "F": "file", "P": "paper", "I": "idea", "D": "draft"}
+ONLY = {"items": "N", "experiments": "X", "map": "M", "thoughts": "T", "files": "F", "papers": "P", "ideas": "I", "drafts": "D"}
 
 
 def _notes(r):
@@ -382,6 +383,10 @@ def _project_chunks(slug, data, lib):
     for f in data.get("files", []):
         for where, body in _file_chunks(slug, f):
             yield f["id"], where, body
+    for d in data.get("drafts", []):
+        yield d["id"], "meta", " ".join([d.get("description", ""), d.get("venue", ""), " ".join(d.get("tags", [])), _notes(d), d["title"]])
+        for where, body in drafts.chunks(slug, d, LINE_WIN, LINE_STEP):
+            yield d["id"], where, body
     for p in lib["papers"]:
         if slug in p.get("projects", []):
             for where, body in library._chunks(p):
@@ -403,6 +408,8 @@ def _at(where):
         return ""
     if where[0] == "L":
         return f"L{where[1]}-{where[2]}"
+    if str(where[0]).startswith("S:"):   # a draft's source file
+        return f"{where[0][2:]} L{where[1]}-{where[2]}"
     return f"p.{where[0]}"
 
 
@@ -427,7 +434,7 @@ def search(slug, q, k=10, only="", passages=2):
         picked = []
         for h in text_hits:   # skip windows that overlap one already picked
             w = h[1]
-            if not any(w[0] == v[0] and (abs(w[1] - v[1]) < (LINE_WIN if w[0] == "L" else 180)) for v, _ in picked):
+            if not any(w[0] == v[0] and (abs(w[1] - v[1]) < (180 if isinstance(w[0], int) else LINE_WIN)) for v, _ in picked):
                 picked.append((w, h[2]))
                 if len(picked) == passages:
                     break
@@ -460,6 +467,8 @@ def _label(slug, data, lib, rid):
         return rid
     if coll == "files":
         return f"{r['kind']} · {r['title']}" + _size(r)
+    if coll == "drafts":
+        return f"draft [{r['status']}] {r['title']}" + (f" ({r['venue']})" if r.get("venue") else "")
     if coll == "nodes":
         return f"{r['kind']} [{r['status']}] {r['title']}" + (f" (under {r['parent']})" if r.get("parent") else "")
     if coll == "experiments":
@@ -481,7 +490,7 @@ def search_md(slug, q, k=10, only=""):
     r = search(slug, q, k, only)
     m = data["meta"]
     out = [f"# Project context for: {q}",
-           f"Project {m['title']} ({slug}) · searched {only or 'files, items, experiments, thoughts, ideas and the papers tagged to it'} · "
+           f"Project {m['title']} ({slug}) · searched {only or 'files, drafts, items, experiments, thoughts, ideas and the papers tagged to it'} · "
            f"{len(r['results'])} result{'s' * (len(r['results']) != 1)}, best first. Cite as F03 p.4 / F05 L120-160 (files), N12 (items), P12 p.7 (papers)."]
     if not r["results"]:
         out.append("\nNothing matches. Try other words, or `bb find` to search the whole paper library.")
@@ -494,6 +503,7 @@ def search_md(slug, q, k=10, only=""):
             out.append(f"> {ps['at'] + ': ' if ps['at'] else ''}{ps['text']}")
     if r["results"]:
         out.append(f"\nMore: `bb -p {slug} file-text F.. --pages N` or `--lines A-B` (read a file around a passage), "
+                   f"`bb -p {slug} draft-text D.. FILE --lines A-B` (a draft's source), "
                    f"`bb -p {slug} show N..`, `bb show P..`, `bb -p {slug} context` (the whole project).")
     return "\n".join(out) + "\n"
 
@@ -564,6 +574,7 @@ def context(slug, level="normal"):
                 t = _text_of(slug, f).strip()
                 if t:
                     out.append("  ```\n" + _cap(t, 12000) + "\n  ```")
+    out += drafts_md(slug, data, level)
     ps = [p for p in lib["papers"] if slug in p.get("projects", [])]
     if ps:
         tby = {t["id"]: t["title"] for t in lib.get("topics", [])}
@@ -593,6 +604,28 @@ def context(slug, level="normal"):
         out += [f"- {a['at'][:16]} {a['who']}: {a['text']}" + (f" ({a['item']})" if a.get("item") else "") for a in act]
     out.append(f"\nSearch it all: `bb -p {slug} search \"…\"` · details: `bb -p {slug} show ID` · whole library: `bb find \"…\"`.")
     return "\n".join(out) + "\n"
+
+
+def drafts_md(slug, data, level="normal"):
+    """The project's paper drafts: where each stands, where its source lives, its outline."""
+    ds = data.get("drafts", [])
+    if not ds:
+        return []
+    out = [f"\n## Paper drafts ({len(ds)}; `bb -p {slug} show D..`, read the source with `draft-text D.. FILE --lines 1-80`)"]
+    for d in sorted(ds, key=lambda d: (not d.get("pinned"), d["id"])):
+        good, bad = drafts.facts(d)
+        out.append(f"- {d['id']} [{d['status']}] {d['title']}" + (f" · {d['venue']}" if d.get("venue") else "")
+                   + (f" · deadline {d['deadline']}" if d.get("deadline") else "") + f" · {', '.join(good + bad)}")
+        if level == "brief":
+            continue
+        if d.get("path"):
+            out.append(f"  source folder (on the machine that syncs it): {d['path']}")
+        if d.get("description"):
+            out.append("  " + _cap(d["description"], 600).replace("\n", "\n  "))
+        if d.get("versions"):
+            o = [x for x in drafts.manifest(slug, d["id"])["outline"] if x["level"] <= (2 if level == "full" else 1)]
+            out.append("  outline: " + " · ".join(f"{x['title']} ({x['file']}:{x['line']}, {x['words']}w)" for x in o))
+    return out
 
 
 def map_md(data, brief=False):

@@ -39,6 +39,13 @@ Files and resources of a project (F ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis search "what did reviewer 2 ask about the threat model?"
   python3 brainboard/cli.py -p thesis context                 # the whole project as Markdown (--brief, --full)
 
+Paper drafts (LaTeX folders on this computer; D ids work with show/set/note too)
+  python3 brainboard/cli.py -p thesis draft-add ~/papers/ccs27 --venue "CCS 2027" --deadline 2027-01-14
+  python3 brainboard/cli.py -p thesis draft-sync              # send what changed (D01 for one, --all for every project)
+  python3 brainboard/cli.py -p thesis drafts                  # list; show D01 = outline, warnings, versions
+  python3 brainboard/cli.py -p thesis draft-text D01 sections/04_design.tex --lines 1-80   # or --pages 2-3 of the PDF
+  python3 brainboard/cli.py -p thesis draft-diff D01          # what the last synced version changed (--from 2 --to 5)
+
 Research map of a project: questions, hypotheses, insights, directions (M ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis map                     # the tree, with progress per branch
   python3 brainboard/cli.py -p thesis node-add "RQ1: does X hold under Y?" --kind question
@@ -80,10 +87,12 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import drafts  # noqa: E402
 import files  # noqa: E402
 import library  # noqa: E402
 
 CONFIG = os.path.expanduser("~/.config/brainboard/config.json")
+DRAFT_LINKS = os.path.join(os.path.dirname(CONFIG), "drafts.json")   # which folder on this computer each draft syncs from
 
 
 def _read_config():
@@ -307,6 +316,46 @@ def f_context(slug, level):
     return files.context(slug, level)
 
 
+# ---------- paper drafts backend ----------
+
+def d_send(slug, raw, who, did="", fields=None):
+    if URL:
+        q = {k: (",".join(v) if isinstance(v, list) else v) for k, v in (fields or {}).items()}
+        r = _http(_pq(slug, "draft?") + urllib.parse.urlencode(dict(q, who=who, id=did)), raw=raw, ctype="application/zip", timeout=300)
+        return r, r["id"], r["outcome"]
+    return drafts.receive(slug, raw, who, did, fields)
+
+
+def d_get(slug, did, what="", **q):
+    """A draft's manifest, or its source / text / diff / pdf."""
+    q = {k: v for k, v in q.items() if v not in (None, "")}
+    if URL:
+        return _http(_pq(slug, f"drafts/{did}{'/' + what if what else ''}?") + urllib.parse.urlencode(q), parse=what != "pdf", timeout=120)
+    v = q.get("v")
+    return {"": lambda: drafts.manifest(slug, did, v), "pdf": lambda: drafts.pdf(slug, did, v)[2],
+            "source": lambda: drafts.source(slug, did, q.get("path", ""), q.get("lines", ""), v),
+            "text": lambda: drafts.pages(slug, did, q.get("pages", ""), v),
+            "diff": lambda: drafts.diff(slug, did, q.get("a"), q.get("b"))}[what]()
+
+
+def _links():
+    try:
+        with open(DRAFT_LINKS, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+
+
+def _link(uid, link):
+    links = dict(_links(), **{uid: link})
+    os.makedirs(os.path.dirname(DRAFT_LINKS), exist_ok=True)
+    tmp = f"{DRAFT_LINKS}.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(links, fh, indent=1, ensure_ascii=False)
+        fh.write("\n")
+    os.replace(tmp, DRAFT_LINKS)
+
+
 # ---------- project resolution ----------
 
 def _pin_file():
@@ -371,6 +420,10 @@ def line(it):
     if it["id"].startswith("F") and "blob" in it:
         return f"{it['id']:<4} {it['kind']:<4} {'★ ' if it.get('pinned') else ''}{it['title']}{files._size(it)}" \
             + (f"  #{' #'.join(it['tags'])}" if it.get("tags") else "")
+    if it["id"].startswith("D") and "versions" in it:
+        good, bad = drafts.facts(it)
+        return f"{it['id']:<4} {it['status']:<9} {'★ ' if it.get('pinned') else ''}{it['title']}" + (f" · {it['venue']}" if it.get("venue") else "") \
+            + (f" · due {it['deadline']}" if it.get("deadline") else "") + f"  ({', '.join(good + bad)})"
     if it["id"].startswith("X") and "outcome" in it:
         out = f" [{OUTCOME_LABEL[it['outcome']]}]" if it.get("outcome") else ""
         own = f" @{it['owner']}" if it.get("owner") else ""
@@ -489,8 +542,10 @@ def cmd_show(a, data):
             print(f"  {'text':<9} {it['chars']} characters  (file-text {it['id']}" + (" --pages 1-3)" if it.get("pages") else " --lines 1-80)"))
         if it.get("description"):
             print("\n  DESCRIPTION\n" + wrap(it["description"]))
+    if coll == "drafts":
+        show_draft(a.slug, it)
     for k in ("category", "kind" if coll != "nodes" else "-", "location", "sources", "tex", "tags", "related", "started", "ended"):
-        if coll == "files":
+        if coll in ("files", "drafts"):
             break
         if it.get(k):
             print(f"  {k:<9} {', '.join(it[k]) if isinstance(it[k], list) else it[k]}")
@@ -564,7 +619,7 @@ def cmd_inbox(a, data):
     me, found = a.who, False
     frm = None if a.frm == "all" else set(a.frm.split(","))
     asks = lambda who: who != me and (frm is None or who in frm)
-    for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []):
+    for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []) + data.get("drafts", []):
         notes = it.get("notes", [])
         mine = [k for k, n in enumerate(notes) if n["who"] == me]
         start = mine[-1] + 1 if mine else 0
@@ -773,6 +828,144 @@ def cmd_file_refetch(a, data):
 def cmd_file_delete(a, data):
     apply_op(a.slug, {"op": "delete", "id": a.id.upper()}, a.who)
     print(f"deleted {a.id.upper()} (its content is kept in trash/)")
+
+
+# ---------- paper drafts ----------
+
+def show_draft(slug, d):
+    for k in ("path", "repo", "link", "tags", "related"):
+        if d.get(k):
+            print(f"  {k:<9} {', '.join(d[k]) if isinstance(d[k], list) else d[k]}")
+    if d.get("description"):
+        print("\n  DESCRIPTION\n" + wrap(d["description"]))
+    if not d["versions"]:
+        return
+    v, m = d["versions"][-1], d_get(slug, d["id"])
+    if v.get("commit"):
+        print(f"  {'commit':<9} {v['commit']} on {v['branch']}, {v['commit_at'][:10]}: {v['subject']}")
+    print(f"\n  OUTLINE (~{v['words']} words" + (f" + {v['appendix_words']} in the appendix" if v["appendix_words"] else "") + ")")
+    for o in m["outline"]:
+        print(f"    {'  ' * max(0, o['level'] - 1)}{'[app] ' if o['appendix'] else ''}{o['title']}  {o['words']}w  {o['file']}:{o['line']}")
+    for label, rows in (("TO-DOS IN THE TEXT", [f"{t['file']}:{t['line']}  {t['text']}" for t in m["todos"]]),
+                        ("UNDEFINED IN THE LAST BUILD", m["undefined"]), ("NOT SENT", m["warnings"])):
+        if rows:
+            print(f"\n  {label}\n" + "\n".join("    " + r for r in rows))
+    print("\n  VERSIONS")
+    for v in reversed(d["versions"][-8:]):
+        print(f"    v{v['n']}  {v['at'][:16]} {v['who']}  {v['pages']}p ~{v['words']}w  {v['commit']}" + (f"  changed {', '.join(v['changed'])}" if v["changed"] else ""))
+
+
+def cmd_drafts(a, data):
+    ds = data.get("drafts", [])
+    if a.json:
+        return print(json.dumps(ds, indent=1, ensure_ascii=False))
+    for d in sorted(ds, key=lambda d: (not d.get("pinned"), d["id"])):
+        print(line(d))
+        here = _links().get(d["uid"], {}).get("path")
+        print(f"     ← {here or (d.get('path') or 'no folder') + ' (not linked on this computer)'}")
+    if not ds:
+        print("no drafts yet; add one with draft-add FOLDER")
+
+
+def _home(path):
+    h = os.path.expanduser("~")
+    return "~" + path[len(h):] if path.startswith(h + os.sep) else path
+
+
+def _report(d, outcome):
+    v = d["versions"][-1]
+    print(f"{ {'new': 'added', 'version': 'synced', 'updated': 'refreshed'}[outcome] } {line(d)}"
+          + (f"\n     changed: {', '.join(v['changed'])}" if v["changed"] and outcome == "version" else ""))
+
+
+def cmd_draft_add(a, data):
+    root = os.path.realpath(os.path.expanduser(a.folder))
+    if os.path.isfile(root) and root.endswith(".tex"):
+        root, a.main = os.path.dirname(root), os.path.basename(root)
+    links = _links()
+    for d in data.get("drafts", []):
+        ln = links.get(d["uid"], {})
+        if ln.get("path") == root and (not a.main or drafts.find_main(root, a.main) == ln.get("main")):
+            raise ValueError(f"that folder is already {d['id']}; use draft-sync {d['id']}")
+    f = {k: getattr(a, k) for k in ("title", "venue", "status", "deadline", "link", "tags", "related") if getattr(a, k)}
+    if a.desc:
+        f["description"] = a.desc.replace("\\n", "\n")
+    info, raw = drafts.pack(root, a.main or "", a.pdf or "")
+    st, did, outcome = d_send(a.slug, raw, a.who, "", dict(f, path=_home(root)))
+    d = core._find(st["drafts"], did)
+    _link(d["uid"], {"path": root, "main": info["main"], "pdf": a.pdf or "", "board": URL or core.HOME, "project": a.slug, "id": did})
+    _report(d, outcome)
+
+
+def cmd_draft_sync(a, data=None):
+    links, board, failed = _links(), URL or core.HOME, False
+    if a.folder:
+        if not a.id or a.all:
+            raise ValueError("--folder links one draft: draft-sync D01 --folder PATH")
+        d, root = core._find(data.get("drafts", []), a.id.upper()), os.path.realpath(os.path.expanduser(a.folder))
+        links[d["uid"]] = {"path": root, "main": drafts.find_main(root, a.main or ""), "pdf": a.pdf or "", "board": board,
+                           "project": a.slug, "id": d["id"]}
+        _link(d["uid"], links[d["uid"]])
+        data = apply_op(a.slug, {"op": "update", "id": d["id"], "fields": {"path": _home(root)}}, a.who)
+    if not a.all:
+        boards = [(a.slug, data)]
+    else:
+        known = {p["slug"] for p in list_projects()}
+        boards = [(s, load(s)) for s in sorted({x["project"] for x in links.values() if x["board"] == board}) if s in known]
+    n = 0
+    for slug, st in boards:
+        for d in st.get("drafts", []):
+            if a.id and d["id"] != a.id.upper():
+                continue
+            n += 1
+            ln = links.get(d["uid"])
+            if not ln:
+                print(f"skipped   {d['id']} {d['title']}: not linked on this computer (draft-sync {d['id']} --folder PATH)")
+                failed = failed or bool(a.id)
+                continue
+            try:
+                info, raw = drafts.pack(ln["path"], ln["main"], ln.get("pdf", ""))
+                if drafts.same(d["versions"][-1] if d["versions"] else None, info):
+                    print(f"unchanged {line(d)}")
+                    continue
+                new, did, outcome = d_send(slug, raw, a.who, d["id"])
+                _report(core._find(new["drafts"], did), outcome)
+            except (ValueError, OSError) as e:
+                failed = True
+                print(f"failed    {d['id']} {d['title']}: {e}", file=sys.stderr)
+    if not n:
+        print(f"no such draft: {a.id}" if a.id else "no drafts to sync; add one with draft-add FOLDER")
+    if failed or (a.id and not n):
+        sys.exit(1)
+
+
+def cmd_draft_text(a, data):
+    did = a.id.upper()
+    if a.pages:
+        return print(d_get(a.slug, did, "text", pages=a.pages, v=a.version)["text"])
+    t = d_get(a.slug, did, "source", path=a.file, lines=a.lines, v=a.version)
+    print(t["text"])
+    print(f"\n[{did} v{t['version']} {t['path']}, {t['lines']} lines]", file=sys.stderr)
+
+
+def cmd_draft_diff(a, data):
+    t = d_get(a.slug, a.id.upper(), "diff", a=a.from_, b=a.to)
+    print(t["text"] or "no difference")
+    print(f"\n[{t['id']} v{t['from']} → v{t['to']}]", file=sys.stderr)
+
+
+def cmd_draft_pdf(a, data):
+    d = core._find(data.get("drafts", []), a.id.upper())
+    raw, out = d_get(a.slug, d["id"], "pdf", v=a.version), a.out or f"{d['id']}.pdf"
+    with open(out, "wb") as fh:
+        fh.write(raw)
+    print(f"wrote {out} ({len(raw) // 1024} KB)")
+
+
+def cmd_draft_delete(a, data):
+    d = core._find(data.get("drafts", []), a.id.upper())
+    apply_op(a.slug, {"op": "delete", "id": d["id"]}, a.who)
+    print(f"deleted {d['id']} from the board (its synced versions are in trash/; the paper's own folder is untouched)")
 
 
 def cmd_search(a, data):
@@ -1243,9 +1436,25 @@ def main():
     p.add_argument("id"); p.add_argument("--file"); p.add_argument("--text")
     p = sub.add_parser("file-refetch", help="fetch a link again"); p.add_argument("id")
     p = sub.add_parser("file-delete"); p.add_argument("id")
-    p = sub.add_parser("search", help="search the whole project: files, items, experiments, thoughts, its papers and ideas")
+    p = sub.add_parser("drafts", help="list the project's paper drafts (show/set/note take D ids too)"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("draft-add", help="add a LaTeX paper from a folder on this computer, and link it for draft-sync")
+    p.add_argument("folder"); p.add_argument("--main", help="the main .tex file (default: main.tex, or the only one with \\documentclass)")
+    p.add_argument("--pdf", help="the built PDF, if it isn't next to the main file"); p.add_argument("--title", help="default: the paper's \\title")
+    p.add_argument("--venue"); p.add_argument("--status", choices=core.DRAFT_STATUSES); p.add_argument("--deadline", help="YYYY-MM-DD")
+    p.add_argument("--desc"); p.add_argument("--link", help="Overleaf, submission site, …"); p.add_argument("--tags"); p.add_argument("--related")
+    p = sub.add_parser("draft-sync", help="send the linked folders' current state (changed drafts only)")
+    p.add_argument("id", nargs="?"); p.add_argument("--all", action="store_true", help="every project's drafts linked on this computer")
+    p.add_argument("--folder", help="link this draft to a folder on this computer (again)"); p.add_argument("--main"); p.add_argument("--pdf")
+    p = sub.add_parser("draft-text", help="a draft's source file (default: the main one), or --pages of its PDF")
+    p.add_argument("id"); p.add_argument("file", nargs="?"); p.add_argument("--lines", help="e.g. 100-160 (numbered)")
+    p.add_argument("--pages", help="e.g. 2-4"); p.add_argument("--version", type=int)
+    p = sub.add_parser("draft-diff", help="what changed between two synced versions (default: the last two)")
+    p.add_argument("id"); p.add_argument("--from", dest="from_", type=int); p.add_argument("--to", type=int)
+    p = sub.add_parser("draft-pdf", help="download a draft's PDF"); p.add_argument("id"); p.add_argument("-o", "--out"); p.add_argument("--version", type=int)
+    p = sub.add_parser("draft-delete", help="take a draft off the board (its folder is untouched)"); p.add_argument("id")
+    p = sub.add_parser("search", help="search the whole project: files, drafts, items, experiments, thoughts, its papers and ideas")
     p.add_argument("question"); p.add_argument("-n", type=int, default=10, help="how many results (default 10)")
-    p.add_argument("--only", help="files,items,experiments,thoughts,papers,ideas"); p.add_argument("--json", action="store_true")
+    p.add_argument("--only", help="files,drafts,items,experiments,thoughts,papers,ideas"); p.add_argument("--json", action="store_true")
     p = sub.add_parser("context", help="the whole project as Markdown, to start from (--brief: one line each; --full: docs and cards too)")
     p.add_argument("--brief", action="store_true"); p.add_argument("--full", action="store_true")
     p = sub.add_parser("papers", help="list the paper library")
@@ -1309,6 +1518,8 @@ def main():
             return lib_route(a)
         if name in GLOBAL_CMDS or name == "project_set":
             return globals()["cmd_" + name](a)
+        if name == "draft_sync" and a.all:
+            return cmd_draft_sync(a)
         a.slug = resolve(a)
         globals()["cmd_" + name](a, load(a.slug))
     except (KeyError, ValueError, OSError, RuntimeError) as e:

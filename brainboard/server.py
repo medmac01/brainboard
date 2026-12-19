@@ -34,6 +34,10 @@ API
   POST /api/p/<slug>/doc             {"title", "text", "fields"} a new Markdown doc, or {"id": "F03", "text"} to replace one
   POST /api/p/<slug>/refetch         {"id": "F03"} fetch a link again
   GET  /api/p/<slug>/files/<F id>    the file (?download=1 as an attachment) · …/<F id>/text?pages=2-4&lines=1-80
+  POST /api/p/<slug>/draft           a paper draft's snapshot, as drafts.pack makes it (?id=D01 for the next version of one;
+                                     ?title=&venue=&status=&deadline=&path=… for a new one)
+  GET  /api/p/<slug>/drafts/<D id>   what's in a version: files, outline, to-dos, warnings (?v=3; default the last)
+       …/pdf · …/source?path=sections/04.tex&lines=1-80 · …/text?pages=2-4 (the PDF's) · …/diff?a=2&b=3
   GET  /api/p/<slug>/search?q=…&k=10&only=files,items[&format=md]   everything in the project ranked for a question
   GET  /api/p/<slug>/context?level=brief|normal|full   the whole project as Markdown, for an agent
   GET  /api/library                  the paper library (papers, ideas, activity) + version
@@ -76,6 +80,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import drafts  # noqa: E402
 import files  # noqa: E402
 import library  # noqa: E402
 import chat  # noqa: E402
@@ -110,6 +115,7 @@ ANY_PROJECT_RE = re.compile(r"^/api/p/([^/]+)/")
 PROJECT_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(state|version|op)$")
 PFILES_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(upload|link|doc|refetch|search|context)$")
 PFILE_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/files/(F\d{2,5})(/text)?$")
+DRAFT_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(?:draft|drafts/(D\d{2,5})(?:/(pdf|source|text|diff))?)$")
 # served inline; anything else (HTML, SVG, scripts, Office files…) downloads, so an uploaded page can't run here
 # SVG can hold scripts: shown as an image, but opened by itself it is sandboxed and can load nothing
 SVG_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
@@ -311,6 +317,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._library_get(path)
         if PFILE_RE.match(path) or PFILES_RE.match(path):
             return self._files_get(path)
+        if DRAFT_RE.match(path):
+            return self._drafts_get(path)
         if path == "/api/chats":
             if not chat.enabled():
                 return self._send(200, {"enabled": False, "chats": [], "models": []})
@@ -354,6 +362,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._chat_post(path)
         if PFILES_RE.match(path):
             return self._files_post(path)
+        if DRAFT_RE.match(path) and path.endswith("/draft"):
+            return self._draft_post(path)
         m = PROJECT_RE.match(path)
         if path != "/api/projects" and not (m and m.group(2) == "op"):
             return self._send(404, {"error": "not found"})
@@ -471,6 +481,42 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": str(e)})
         except RuntimeError as e:
             return self._send(502, {"error": str(e)})
+
+    def _drafts_get(self, path):
+        (slug, did, what), q = DRAFT_RE.match(path).groups(), self._query()
+        try:
+            if not did:
+                return self._send(404, {"error": "not found"})
+            if what == "pdf":
+                d, v, raw = drafts.pdf(slug, did, q.get("v"))
+                name = re.sub(r"[^\w\- ]+", "", d["title"].encode("ascii", "ignore").decode())[:60].strip() or "draft"
+                return self._send(200, raw, "application/pdf", [("Content-Disposition",
+                                  f'{"attachment" if q.get("download") else "inline"}; filename="{did} v{v["n"]} {name}.pdf"')])
+            if what == "source":
+                return self._send(200, drafts.source(slug, did, q.get("path", ""), q.get("lines", ""), q.get("v")))
+            if what == "text":
+                return self._send(200, drafts.pages(slug, did, q.get("pages", ""), q.get("v")))
+            if what == "diff":
+                return self._send(200, drafts.diff(slug, did, q.get("a"), q.get("b")))
+            return self._send(200, drafts.manifest(slug, did, q.get("v")))
+        except (KeyError, FileNotFoundError) as e:
+            return self._send(404, {"error": str(e).strip("'\"") if isinstance(e, KeyError) else "that version's files are gone"})
+        except ValueError as e:
+            return self._send(400, {"error": str(e)})
+
+    def _draft_post(self, path):
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if n > drafts.MAX_UPLOAD:
+                return self._send(413, {"error": "draft too large (50 MB max)"})
+            raw, q = self.rfile.read(n), self._query()
+            st, did, outcome = drafts.receive(DRAFT_RE.match(path).group(1), raw, self._who(q.get("who")), q.get("id", ""),
+                                              {k: q[k] for k in core.DRAFT_FIELDS if q.get(k)})
+            return self._send(200, dict(self._state(st), id=did, outcome=outcome))
+        except KeyError as e:
+            return self._send(404, {"error": str(e).strip("'\"")})
+        except (ValueError, TypeError) as e:
+            return self._send(400, {"error": str(e)})
 
     def _library_get(self, path):
         q = self._query()

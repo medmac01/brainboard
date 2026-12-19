@@ -8,7 +8,8 @@
 #   ./install-skill.sh --dir PATH [--who NAME]   → PATH/brainboard
 #   ./install-skill.sh --snippet [--who NAME]    → print an AGENTS.md block (harnesses without skills)
 #
-# The skill gets its own copy of the CLI (scripts/cli.py + core.py + library.py + files.py) and a `bb` wrapper that signs
+# The skill gets its own copy of the CLI (scripts/cli.py + core.py + library.py + files.py +
+# drafts.py) and a `bb` wrapper that signs
 # changes as the harness name (claude, codex, …). Re-run after pulling to update.
 # Connect it to a server once with:  <skill>/scripts/bb config --url http://host:2001
 set -euo pipefail
@@ -22,7 +23,7 @@ while [ $# -gt 0 ]; do
     --dir) dir=$2; shift ;;
     --who) who=$2; shift ;;
     --snippet) snippet=1 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1 (try --help)" >&2; exit 2 ;;
   esac
   shift
@@ -50,7 +51,7 @@ fi
 
 dest="$dir/brainboard"
 mkdir -p "$dest/scripts"
-cp brainboard/cli.py brainboard/core.py brainboard/library.py brainboard/files.py "$dest/scripts/"
+cp brainboard/cli.py brainboard/core.py brainboard/library.py brainboard/files.py brainboard/drafts.py "$dest/scripts/"
 cat > "$dest/scripts/bb" <<EOF
 #!/bin/sh
 # brainboard CLI for this harness; signs as "$who" unless BRAINBOARD_WHO is set.

@@ -35,7 +35,7 @@ fi
 EOS
 
 # verify: deployed files match local ones
-files="brainboard/index.html brainboard/login.html brainboard/accounts.py brainboard/server.py brainboard/core.py brainboard/cli.py brainboard/library.py brainboard/files.py brainboard/chat.py brainboard/static/manifest.webmanifest brainboard/static/icon-180.png brainboard/static/icon-192.png brainboard/static/icon-512.png brainboard/static/bricolage-5.3.2-latin.woff2 brainboard/static/bricolage-5.3.2-latin-ext.woff2"
+files="brainboard/index.html brainboard/login.html brainboard/accounts.py brainboard/server.py brainboard/core.py brainboard/cli.py brainboard/library.py brainboard/files.py brainboard/drafts.py brainboard/chat.py brainboard/static/manifest.webmanifest brainboard/static/icon-180.png brainboard/static/icon-192.png brainboard/static/icon-512.png brainboard/static/bricolage-5.3.2-latin.woff2 brainboard/static/bricolage-5.3.2-latin-ext.woff2"
 local_sums=$(for f in $files; do printf '%s  %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$f"; done)
 remote_sums=$(ssh "$HOST" "cd ~/apps/brainboard && sha256sum $files")
 if [ "$local_sums" != "$remote_sums" ]; then

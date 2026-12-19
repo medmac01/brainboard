@@ -23,7 +23,7 @@ request and nothing pins one, ask the user which project — don't guess.
 ## Load the project first
 ```bash
 bb -p <slug> context                 # the whole project as Markdown: open thoughts, the research map, open work, experiments,
-                                     #   files and resources, tagged papers (tl;drs), ideas, recent activity
+                                     #   files, paper drafts, tagged papers (tl;drs), ideas, recent activity
 bb -p <slug> context --brief         # one line per record; --full adds docs, small text files and paper cards
 bb -p <slug> search "what did reviewer 2 ask about the threat model?"   # everything ranked, with cited passages
 ```
@@ -50,7 +50,7 @@ bb -p S thought "Question for the user: …"
 bb -p S list --status todo,doing --priority P1
 ```
 ## Files and resources (per project)
-Each project keeps its files (`F03`): uploads (drafts, specs, slides, data notes, code; text is extracted from PDF,
+Each project keeps its files (`F03`): uploads (specs, slides, data notes, code; text is extracted from PDF,
 Word, PowerPoint, notebooks, HTML and anything plain-text), links (the page's or PDF's text is fetched and kept) and
 docs (Markdown written by the user or you: meeting notes, plans). `show`, `set` and `note` take F ids.
 ```bash
@@ -69,6 +69,24 @@ bb -p S file-get F03 -o draft.tex             # download the original
 - Describe what you add (`--desc`): a file's description is what the next agent reads in `context`.
 - Write longer findings, plans or summaries that belong to the project as a doc rather than a long note.
 - Don't delete or overwrite the user's files unless asked; edit docs only when the task is about them.
+
+## Paper drafts (per project)
+The papers the user is writing in LaTeX (`D01`). Each lives in its own folder on their computer; the board holds synced
+snapshots: the PDF, the sources, an outline, warnings and versions. `show`, `set` and `note` take D ids.
+```bash
+bb -p S drafts                                # list, with the folder each one syncs from on this computer
+bb -p S show D01                              # status, deadline, outline (words, file:line), to-dos, undefined refs, versions
+bb -p S draft-text D01 sections/04_design.tex --lines 1-80   # the synced source; --pages 2-3 reads the PDF's text
+bb -p S search "…" --only drafts              # ranked passages; cite as D01 sections/04_design.tex L31-70
+bb -p S draft-sync [D01]                      # send the linked folders' current state (--all: every project)
+bb -p S draft-diff D01 [--from 2 --to 5]      # what changed between versions
+bb -p S draft-add "~/papers/ccs27" --venue "CCS 2027" --deadline 2027-01-14   # when the user asks to add a paper
+bb -p S set D01 status=submitted deadline=2027-01-14 venue="…" link=https://…
+```
+- Edit the paper in its folder, never on the board. After changing one, build it as that repo does, then `draft-sync D01`.
+- If the folder is on this computer, read it there; the board's copy is only as fresh as its last sync.
+- "Not linked on this computer" means the folder is elsewhere: ask the user before linking one with `--folder`.
+- Statuses: `drafting review submitted revision accepted published parked`. Status and deadline are the user's call.
 
 ## Experiments (side runs: reruns, ablations, adjustments)
 Each project also tracks experiments (ids `X01`, …). `show`, `set` and `note` work on them like on items.

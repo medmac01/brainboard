@@ -22,6 +22,7 @@ Read open thoughts: project-specific rules (e.g. changelog conventions) live on 
 - Need what the project already knows? `search "question"` ranks its files, items, experiments, thoughts, papers
   and ideas; read a file with `file-text F03 --pages 2` (or `--lines 100-160`). Add files with `file-add PATH --desc …`,
   links with `file-add --url`, notes/plans as docs with `file-add --doc "Title" --file notes.md`.
+  The project's LaTeX papers are drafts (`drafts`, `show D01`, `draft-text D01 FILE`); after editing one in its folder, `draft-sync D01`.
   Show an image file inside any note, result or doc with `![caption](F12)`.
 - New issue? `add "title" --cat "<category>" --priority P1 --issue "…"`.
 - Running a side experiment (rerun, ablation, tweak)? `exp-add "title" --problem … --setup … --where … --related E05`,

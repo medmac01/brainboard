@@ -13,6 +13,9 @@ project itself as the root ("" = top level).
 Project files and resources (F01, …) keep their metadata in the board's `files` list; the bytes and their
 extracted text live in files/<slug>/<sha256 prefix>.<ext> and .text (see files.py).
 
+Paper drafts (D01, …) keep their metadata and versions in `drafts`; the synced sources and PDFs live in
+drafts/<slug>/<D id>/ (see drafts.py).
+
 Older single-board installs (BRAINBOARD_DATA=…/board.json) are migrated on
 first start: the board becomes the first project and the old file is renamed
 to board.json.migrated.
@@ -23,6 +26,8 @@ import json
 import os
 import re
 import tempfile
+import time
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -34,6 +39,7 @@ HOME = os.path.abspath(os.path.expanduser(
 PROJECTS = os.path.join(HOME, "projects")
 TRASH = os.path.join(HOME, "trash")
 FILES = os.path.join(HOME, "files")
+DRAFTS = os.path.join(HOME, "drafts")
 LEGACY = os.path.abspath(_LEGACY_ENV) if _LEGACY_ENV else os.path.join(HOME, "board.json")
 
 DEFAULT_CATEGORIES = ["Inbox", "Build", "Research", "Writing", "Admin"]
@@ -54,6 +60,9 @@ NODE_STATUSES = ["open", "active", "done", "dropped"]
 NODE_FIELDS = {"title", "kind", "status", "body", "owner", "related", "tags", "parent"}
 FILE_KINDS = ["file", "link", "doc"]
 FILE_FIELDS = {"title", "description", "tags", "related", "pinned", "parent"}
+DRAFT_STATUSES = ["drafting", "review", "submitted", "revision", "accepted", "published", "parked"]
+DRAFT_FIELDS = {"title", "venue", "status", "deadline", "description", "link", "path", "tags", "related", "pinned"}
+DRAFT_VERSIONS = 40      # how many versions of a draft are kept
 META_FIELDS = {"title", "description", "icon", "color", "categories", "people", "archived", "members"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 ACTIVITY_CAP = 500
@@ -88,7 +97,7 @@ def empty_board(title="My project", **meta):
          "created": now(), "updated": now(), "updated_by": "brainboard", "archived": False,
          "sources": {}, "categories": list(DEFAULT_CATEGORIES), "people": list(DEFAULT_PEOPLE)}
     m.update(meta)
-    return {"meta": m, "items": [], "experiments": [], "nodes": [], "files": [], "thoughts": [], "activity": []}
+    return {"meta": m, "items": [], "experiments": [], "nodes": [], "files": [], "drafts": [], "thoughts": [], "activity": []}
 
 
 def ensure_home():
@@ -255,8 +264,8 @@ def _reparent_children(data, gone):
 
 
 def _locate(data, id_):
-    """Find an item, experiment, map node or file by id. Returns (record, collection name)."""
-    for coll in ("items", "experiments", "nodes", "files"):
+    """Find an item, experiment, map node, file or draft by id. Returns (record, collection name)."""
+    for coll in ("items", "experiments", "nodes", "files", "drafts"):
         for x in data.setdefault(coll, []):
             if x["id"] == id_:
                 return x, coll
@@ -301,6 +310,53 @@ def _trash_blob(slug, data, f):
         src = blob_path(slug, name)
         if os.path.exists(src):
             os.replace(src, os.path.join(TRASH, f"{slug}.{stamp}.{f['id']}.{name}"))
+
+
+def _clean_draft(fields):
+    bad = set(fields) - DRAFT_FIELDS
+    if bad:
+        raise ValueError(f"unknown draft field(s): {', '.join(sorted(bad))} (allowed: {', '.join(sorted(DRAFT_FIELDS))})")
+    f = dict(fields)
+    for k in ("tags", "related"):
+        if k in f:
+            f[k] = _as_list(f[k])
+    if "related" in f:
+        f["related"] = [x.upper() for x in f["related"]]
+    for k in ("title", "venue", "deadline", "description", "link", "path"):
+        if k in f:
+            f[k] = str(f[k] or "").strip()
+    if "title" in f and not f["title"]:
+        raise ValueError("a draft needs a title")
+    if "status" in f and f["status"] not in DRAFT_STATUSES:
+        raise ValueError(f"draft status must be one of {DRAFT_STATUSES}")
+    if f.get("deadline"):
+        try:
+            f["deadline"] = datetime.strptime(f["deadline"], "%Y-%m-%d").date().isoformat()
+        except ValueError:
+            raise ValueError("deadline must look like 2027-01-31")
+    if f.get("link") and not re.match(r"^https?://[^\s/]+", f["link"]):
+        raise ValueError("link must be an http(s) URL")
+    if "pinned" in f:
+        f["pinned"] = f["pinned"] in (True, 1, "1", "true", "yes")
+    return f
+
+
+def draft_blob(slug, did, name):
+    """Where one file of a synced draft lives."""
+    if not re.match(r"^[0-9a-f]{16}\.(src|pdf|text|json)$", name or "") or not re.match(r"^D\d{2,5}$", did or ""):
+        raise ValueError(f"bad draft file: {did!r} {name!r}")
+    path(slug)
+    return os.path.join(DRAFTS, slug, did, name)
+
+
+def age(p):
+    return time.time() - os.path.getmtime(p)
+
+
+def to_trash(src, label):
+    os.makedirs(TRASH, exist_ok=True)
+    slug, _, rest = label.partition(".")
+    os.replace(src, os.path.join(TRASH, f"{slug}.{datetime.now():%Y%m%d-%H%M%S}.{rest}"))
 
 
 def _as_list(v):
@@ -355,6 +411,7 @@ def apply_op(slug, op, who="me"):
         exps = data.setdefault("experiments", [])
         files = data.setdefault("files", [])
         nodes = data.setdefault("nodes", [])
+        drafts = data.setdefault("drafts", [])
         if kind in ("update", "add") and "parent" in (op.get("fields") or {}):
             op = dict(op, fields=dict(op["fields"], parent=_check_parent(data, op.get("id", ""), op["fields"]["parent"])))
         if kind == "update" and _locate(data, op["id"])[1] == "nodes":
@@ -366,6 +423,15 @@ def apply_op(slug, op, who="me"):
             nd.update(changed)
             nd["updated"] = now()
             _log(data, who, _describe(changed), nd["id"])
+        elif kind == "update" and _locate(data, op["id"])[1] == "drafts":
+            dr = _find(drafts, op["id"])
+            fields = _clean_draft(dict(op["fields"]))
+            changed = {k: v for k, v in fields.items() if dr.get(k) != v}
+            if not changed:
+                return data
+            dr.update(changed)
+            dr["updated"] = now()
+            _log(data, who, _describe(changed), dr["id"])
         elif kind == "update" and _locate(data, op["id"])[1] == "files":
             fl = _find(files, op["id"])
             fields = _clean_file(dict(op["fields"]))
@@ -453,12 +519,39 @@ def apply_op(slug, op, who="me"):
             fl["updated"] = now()
             _trash_blob(slug, data, old)
             _log(data, who, "updated the content" if fl["kind"] == "doc" else "refetched", fl["id"])
+        elif kind == "draft_add":  # drafts.receive: the record first (it gives the id), then its first version
+            fields = _clean_draft(dict(op["fields"]))
+            if not fields.get("title"):
+                raise ValueError("a draft needs a title")
+            dr = {"id": _next_id(drafts, "D"), "uid": uuid.uuid4().hex, "title": "", "venue": "", "status": "drafting", "deadline": "",
+                  "description": "", "link": "", "path": "", "repo": "", "tags": [], "related": [], "pinned": False,
+                  "versions": [], "notes": [], "by": who, "added": now(), "updated": now()}
+            dr.update(fields)
+            drafts.append(dr)
+            last = dr["id"]
+            _log(data, who, f"added draft “{dr['title'][:90]}”", dr["id"])
+        elif kind == "draft_sync":
+            dr, v = _find(drafts, op["id"]), dict(op["version"])
+            prev = dr["versions"][-1] if dr["versions"] else None
+            rebuilt = bool(prev) and prev["sha"] == v["sha"]
+            v.update(n=prev["n"] if rebuilt else (prev["n"] + 1 if prev else 1), at=now(), who=who)
+            if rebuilt:   # same sources: the version keeps what it changed, its PDF and git state are refreshed
+                v["changed"] = prev["changed"]
+                dr["versions"].pop()
+            dr["versions"].append(v)
+            del dr["versions"][:-DRAFT_VERSIONS]
+            dr["repo"] = op.get("repo") or dr.get("repo", "")
+            dr["updated"] = now()
+            _log(data, who, (f"refreshed version {v['n']}" if rebuilt else f"synced version {v['n']}")
+                 + (f", {v['pages']} pages" if v.get("pages") else ""), dr["id"])
         elif kind == "delete":
             it, coll = _locate(data, op["id"])
             data[coll].remove(it)
             _reparent_children(data, it)
             if coll == "files":
                 _trash_blob(slug, data, it)
+            if coll == "drafts" and os.path.isdir(os.path.join(DRAFTS, slug, it["id"])):
+                to_trash(os.path.join(DRAFTS, slug, it["id"]), f"{slug}.{it['id']}")
             _log(data, who, f"deleted “{it['title']}”", it["id"])
         elif kind == "note":
             it = _locate(data, op["id"])[0]
@@ -549,7 +642,7 @@ def stats(data):
     nk = {k: sum(1 for n in nodes if n["kind"] == k and n["status"] in ("open", "active")) for k in NODE_KINDS}
     nk["insight"] = sum(1 for n in nodes if n["kind"] == "insight" and n["status"] != "dropped")
     return {"percent": round(pct, 1), "counts": by, "total": len(data["items"]), "experiments": ex,
-            "map": nk, "files": len(data.get("files", [])), "open_thoughts": sum(1 for t in data.get("thoughts", []) if not t.get("done"))}
+            "map": nk, "files": len(data.get("files", [])), "drafts": len(data.get("drafts", [])), "open_thoughts": sum(1 for t in data.get("thoughts", []) if not t.get("done"))}
 
 
 def summary(slug):

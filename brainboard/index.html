@@ -298,6 +298,22 @@ h2 .ic{color:var(--ink3)}
 .wrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wrow .pn{color:var(--ink3);font-size:13px;white-space:nowrap;max-width:30%;overflow:hidden;text-overflow:ellipsis}
 
+/* paper drafts */
+.prow.drow .psub{white-space:normal}
+.prow.drow .rmeta{display:flex;max-width:none;flex-wrap:nowrap;gap:14px}
+.dwarn{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.due{font-size:13px;color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}.due.soon{color:var(--p1);font-weight:500}
+.oline{display:grid;grid-template-columns:minmax(0,1fr) 90px 52px;gap:12px;align-items:center;width:100%;padding:7px 14px;border:0;background:none;text-align:left;font-size:13.5px;color:var(--ink);cursor:pointer}
+.oline:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.oline .w{text-align:right;color:var(--ink3);font-size:12.5px;font-variant-numeric:tabular-nums}
+.oline .track{height:5px}.oline .track i{background:var(--accent)}
+.oline.l2 .t{padding-left:16px}.oline.l3 .t{padding-left:32px}.oline.l2,.oline.l3{color:var(--ink2)}
+.vrow{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;font-size:13px}.vrow+.vrow{border-top:1px solid var(--line)}
+.vrow .g{flex:1;min-width:0}.vrow .g div{overflow-wrap:anywhere}
+.dsrc{max-height:60vh;overflow:auto;scroll-margin-top:80px}.dsrc .hit{background:var(--accent-soft)}
+.dsrc .add{color:var(--done)}.dsrc .del{color:var(--p1)}.dsrc .fh{font-weight:600;color:var(--ink)}
+@container (max-width:640px){.prow.drow{grid-template-columns:auto minmax(0,1fr)}.prow.drow>.rid{display:none}.prow.drow .rmeta{grid-column:2;justify-content:flex-start;flex-wrap:wrap}}
+
 /* tables of records */
 .list{overflow:hidden;container-type:inline-size}
 .lhead,.row{display:grid;grid-template-columns:20px 46px minmax(0,1fr) minmax(0,150px) 40px 70px 128px 24px;gap:14px;align-items:center;padding:0 18px}
@@ -470,7 +486,7 @@ a.cite.topic{color:var(--doing);background:color-mix(in srgb,var(--doing) 10%,tr
 .typing{display:inline-block;width:8px;height:14px;background:var(--accent);vertical-align:text-bottom;animation:blink 1s steps(2) infinite;margin-left:2px}
 @keyframes blink{50%{opacity:0}}
 .pacts{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 16px}
-.pacts .btn{text-decoration:none;color:var(--ink)}
+.pacts .btn{text-decoration:none;color:var(--ink)}.pacts .btn.primary{color:var(--on)}
 .cardsec{margin-top:14px}
 .cardsec h6{margin:0 0 4px;font-size:13.5px;color:var(--ink2);font-weight:500}
 .pcardbox{border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));background:color-mix(in srgb,var(--accent) 4%,var(--panel));border-radius:12px;padding:12px 14px}
@@ -918,6 +934,7 @@ dialog[open]::backdrop{animation:fadein .2s}
       <button data-tab="items"><svg class="ic"><use href="#i-list"/></svg>Items <span class="n" id="nItems"></span></button>
       <button data-tab="board"><svg class="ic"><use href="#i-kanban"/></svg>Board</button>
       <button data-tab="experiments"><svg class="ic"><use href="#i-flask"/></svg>Experiments <span class="n" id="nExps"></span></button>
+      <button data-tab="drafts"><svg class="ic"><use href="#i-note"/></svg>Drafts <span class="n" id="nDrafts"></span></button>
       <button data-tab="files"><svg class="ic"><use href="#i-folder"/></svg>Files <span class="n" id="nFiles"></span></button>
       <button data-tab="papers"><svg class="ic"><use href="#i-book"/></svg>Papers <span class="n" id="nPapers"></span></button>
       <button data-tab="thoughts"><svg class="ic"><use href="#i-bulb"/></svg>Thoughts <span class="n" id="nThoughts"></span></button>
@@ -1000,7 +1017,8 @@ dialog[open]::backdrop{animation:fadein .2s}
       <p><b>Statuses.</b> <span class="chip st"><svg class="ic"><use href="#i-todo"/></svg>To do</span> → <span class="chip st"><svg class="ic"><use href="#i-doing"/></svg>Doing</span> → <span class="chip st"><svg class="ic"><use href="#i-done"/></svg>Done</span>. Use <span class="chip st"><svg class="ic"><use href="#i-decide"/></svg>Needs decision</span> when something is waiting on <i>you</i> to choose, <span class="chip st"><svg class="ic"><use href="#i-blocked"/></svg>Blocked</span> when it's waiting on something else, and <span class="chip st"><svg class="ic"><use href="#i-skip"/></svg>Won't fix</span> to drop it (dropped items don't count against your %).</p>
       <p><b>Experiments.</b> Each project also has an Experiments tab for side runs (reruns, ablations, quick adjustments): the question, the setup, where it runs, the results and an outcome (<span class="chip out" style="color:var(--done)">Worked</span> <span class="chip out" style="color:var(--p2)">Inconclusive</span> <span class="chip out" style="color:var(--p1)">Didn't work</span>). Link an experiment to the items it informs, and it shows up on those items too. Experiments don't count toward the % ring.</p>
       <p><b>Map.</b> Each project's Map tab is a mind map of the research: the questions and goals at the top, the hypotheses, experiments and tasks that pursue them, what they found (<i>insights</i>) and what that opens up (<i>directions</i>). The strip above it counts what's open (questions, running experiments, open directions; click one to highlight them), and every branch shows how much of the work under it is done. Hover a card and press <b>+</b> to add below it (Tab cycles the kind; Enter adds and keeps the box open for the next one); drag a card onto another to move it there; click to open it. Every experiment is on the map, the unplaced ones in an <i>Unsorted</i> group; tasks, files and thoughts join when you place them (“On the map” in their panel). Scroll to pan, pinch or ⌘-scroll to zoom, <b>f</b> fits everything. Agents work on it with <code>bb map</code> and <code>bb node-add</code>.</p>
-      <p><b>Files.</b> Each project has a Files tab for everything that isn't a paper: drafts, specs, slides, data notes, code, links (the page's text is saved too) and docs you write right there (meeting notes, plans). Text is extracted so agents can read it (<code>bb file-text F03</code>) and search it together with the project's items, experiments, thoughts, papers and ideas: type a question in the Files tab and press Enter, or ask an agent (<code>bb search</code>). <i>Copy project context</i> puts the whole project, as Markdown, on your clipboard for any chat; agents get the same with <code>bb context</code>.</p>
+      <p><b>Drafts.</b> Each project's Drafts tab gathers the papers you're writing in LaTeX. They stay in their own folders on your computer; <code>bb draft-add FOLDER</code> puts one here and <code>bb draft-sync</code> sends its current state (or ask your agent to). You get the latest PDF on any device, the venue and deadline, an outline with rough word counts, what still needs attention (to-dos, undefined references, a PDF older than the source), and what each version changed. Agents read the source with <code>bb draft-text D01</code>, and project search covers it.</p>
+      <p><b>Files.</b> Each project has a Files tab for everything else that isn't a paper: specs, slides, data notes, code, links (the page's text is saved too) and docs you write right there (meeting notes, plans). Text is extracted so agents can read it (<code>bb file-text F03</code>) and search it together with the project's items, experiments, thoughts, papers and ideas: type a question in the Files tab and press Enter, or ask an agent (<code>bb search</code>). <i>Copy project context</i> puts the whole project, as Markdown, on your clipboard for any chat; agents get the same with <code>bb context</code>.</p>
       <p><b>Library.</b> <b>Library</b> in the sidebar is the paper library, shared by all projects. Add papers by arXiv id, DOI or link, or drop PDFs on the page; details are looked up and the text is extracted so agents can read and search it (<code>bb paper-text</code>, <code>bb grep</code>). Each paper keeps your reading status, your own summary, a <i>card</i> written by an agent after reading it, and a notes thread. Tag a paper to projects and it shows in that project's Papers tab.</p>
       <p><b>Ideas.</b> The library's Ideas tab is a board of research ideas: each has a pitch, open questions and the papers it builds on, and moves from <i>raw</i> to <i>promising</i> to <i>pursuing</i> (or gets parked or dropped; drag cards between columns). Agents add ideas with <code>bb idea-add</code> when you ask them to brainstorm from your papers. When an idea is ready, turn it into an item or experiment in a project from its panel; the two stay linked.</p>
       <p><b>Topics.</b> The library's Topics tab maps your papers onto the field: a tree of research directions (e.g. <i>CTI-driven hunting › Learned query-graph matching</i>), each with its position in the literature and its open problems. A paper can sit in several topics; the first (★) is its main one. Pick a topic to see its papers, subtopics and ideas, and copy a deep-dive prompt: agents load the whole direction with <code>bb topic-context C05</code>.</p>
@@ -1100,6 +1118,15 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
       <div id="xgroups"></div>
     </section>
 
+    <section class="tab" id="tab-drafts">
+      <div class="card list" id="dlist"></div>
+      <div class="card ladd" style="margin-top:18px">
+        <input class="inp" id="dfPath" placeholder="Add a paper: its LaTeX folder on your computer, e.g. ~/papers/ccs27" aria-label="The paper's folder on your computer">
+        <button class="btn small primary" id="dfCopy"><svg class="ic sm"><use href="#i-copy"/></svg>Copy add command</button>
+        <button class="btn small" id="dfSync" title="Run it on the computer that holds the folders"><svg class="ic sm"><use href="#i-copy"/></svg>Copy sync command</button>
+        <div class="hint">Papers stay in their own folders; this page shows the last synced copy. Run the command in a terminal on the computer that has the folder, or ask Claude to add or sync the draft. Only changed drafts are sent, and the folder is never written to.</div></div>
+    </section>
+
     <section class="tab" id="tab-files">
       <div class="card ladd">
         <input class="inp" id="fLink" placeholder="Save a link: a web page or PDF (its text is kept so agents can search it)">
@@ -1195,7 +1222,7 @@ const TEMPLATES = {
   software:{label:"Software",cats:["Inbox","Features","Bugs","Infra","Docs"]},
   personal:{label:"Personal",cats:["Inbox","Health","Errands","Learning","Admin"]},
 };
-const TABS = ["focus","map","items","board","experiments","files","papers","thoughts","activity","settings"];
+const TABS = ["focus","map","items","board","experiments","drafts","files","papers","thoughts","activity","settings"];
 const ME = "me";   // the server signs a person's own edits with their account name
 /* session ended (signed out elsewhere, password changed, 90 days idle): reloading shows the login page. Unsaved text stays put. */
 { const raw=window.fetch.bind(window); let told=false;
@@ -1488,7 +1515,7 @@ function newAction(){
   if(view==="home") return ["New project",openNewProject];
   if(view==="library") return {ideas:["New idea",()=>newIdea(ui.lib.iproj||"")],topics:["New topic",()=>newTopic("")],chat:null}[ui.lib.tab]??(ui.lib.tab==="chat"?null:["Add paper",()=>{ const i=$("#laddL input"); i.scrollIntoView({block:"center"}); i.focus() }]);
   if(view!=="project") return null;
-  return {map:["New question",()=>openAdd("")],experiments:["New experiment",newExp],files:["New doc",newDoc],papers:["Add paper",()=>{ const i=$("#laddP input"); if(i){ i.scrollIntoView({block:"center"}); i.focus() } }],settings:null}[curTab()]??(curTab()==="settings"?null:["New item",newItem]) }
+  return {map:["New question",()=>openAdd("")],experiments:["New experiment",newExp],drafts:["Add draft",()=>{ const i=$("#dfPath"); i.scrollIntoView({block:"center"}); i.focus() }],files:["New doc",newDoc],papers:["Add paper",()=>{ const i=$("#laddP input"); if(i){ i.scrollIntoView({block:"center"}); i.focus() } }],settings:null}[curTab()]??(curTab()==="settings"?null:["New item",newItem]) }
 $("#newBtn").onclick=e=>{ e.stopPropagation(); const a=newAction(); if(a) a[1]() };
 $("#backBtn").onclick=()=>history.back(); $("#fwdBtn").onclick=()=>history.forward();
 /* sidebar: folds away on wide screens, slides over on narrow ones */
@@ -1589,11 +1616,12 @@ function paint(){
   const runX=exps().filter(x=>x.status==="running").length;
   $("#nExps").textContent=runX?runX+" running":""; $("#nExps").style.display=runX?"":"none";
   $("#nFiles").textContent=pfiles().length||""; $("#nFiles").style.display=pfiles().length?"":"none";
+  $("#nDrafts").textContent=pdrafts().length||""; $("#nDrafts").style.display=pdrafts().length?"":"none";
   const t=curTab();
   const nm=nodes().filter(n=>!finished(n)&&n.kind!=="insight"&&n.kind!=="note").length;
   $("#nMap").textContent=nm?nm+" open":""; $("#nMap").style.display=nm?"":"none";
   if(t==="focus") renderFocus(); if(t==="map") renderMap(); if(t==="items") renderItems(); if(t==="board") renderBoard();
-  if(t==="experiments") renderExps(); if(t==="files") renderFiles(); if(t==="papers") renderProjPapers(); if(t==="thoughts") renderThoughts(); if(t==="activity") renderActivity(); if(t==="settings") renderSettings();
+  if(t==="experiments") renderExps(); if(t==="drafts") renderDrafts(); if(t==="files") renderFiles(); if(t==="papers") renderProjPapers(); if(t==="thoughts") renderThoughts(); if(t==="activity") renderActivity(); if(t==="settings") renderSettings();
   if(openId) openKind!=="rec"?renderLibDrawer():renderDrawer(openId);
   if(!LB && !render.libLoading){ render.libLoading=true; loadLib().then(()=>{ if(view==="project"&&S) render() }).catch(()=>{}) }
   const np=LB?papers().filter(p=>(p.projects||[]).includes(cur)).length:0;
@@ -1601,7 +1629,8 @@ function paint(){
   syncMic();
 }
 const HEADS={items:["Items","Everything to do on this project, by category"],board:["Board","Drag cards between columns, or click one for details"],experiments:["Experiments","Reruns, ablations and quick checks: what you ran, why, and what came out"],
-  files:["Files","Drafts, slides, data notes, links and docs your agents can read"],papers:["Papers","From the library, tagged to this project, with the ideas they led to"],thoughts:["Thoughts","Write it down so you can stop holding it in your head"],
+  drafts:["Drafts","The papers you're writing: latest PDF, outline and what changed"],
+  files:["Files","Specs, slides, data notes, links and docs your agents can read"],papers:["Papers","From the library, tagged to this project, with the ideas they led to"],thoughts:["Thoughts","Write it down so you can stop holding it in your head"],
   activity:["Activity","Who changed what, most recent first"],settings:["Settings","Name, look, categories and people"],map:["Map",""]};
 function heroSub(){
   const items=S.items, done=items.filter(i=>i.status==="done").length;
@@ -2298,7 +2327,7 @@ function renderExpDrawer(x,keepNote){
     </div>`;
   autosize($("#dTitle"));
 }
-const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id) || nodes().find(n=>n.id===id) || pfiles().find(f=>f.id===id) || (S.thoughts||[]).find(t=>t.id===id);
+const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id) || nodes().find(n=>n.id===id) || pfiles().find(f=>f.id===id) || pdrafts().find(d=>d.id===id) || (S.thoughts||[]).find(t=>t.id===id);
 function renderDrawer(id){
   const D=$("#drawer");
   const keepNote=D.querySelector("#noteInput")?.value||"";
@@ -2310,6 +2339,8 @@ function renderDrawer(id){
   if(ex) return renderExpDrawer(ex,keepNote);
   const fl=pfiles().find(f=>f.id===id);
   if(fl) return renderFileDrawer(fl,keepNote);
+  const df=pdrafts().find(d=>d.id===id);
+  if(df) return renderDraftDrawer(df,keepNote);
   const it=S.items.find(i=>i.id===id); if(!it){closeDrawer();return}
   const linked=exps().filter(x=>(x.related||[]).includes(it.id));
   const src=(it.sources||[]).map(s=>{const k=s[0];const m=S.meta.sources?.[k];return `<span class="chip tag" title="${esc(m?m.desc:"")}">${esc(m?m.label:k)} · ${esc(s.slice(1).replace(/^-/,""))}</span>`}).join("");
@@ -2342,7 +2373,7 @@ function renderDrawer(id){
 }
 function autosize(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
 const upd = (id,fields,hold)=>api({op:"update",id,fields},hold);
-const FIELD_MAP={dBody:"body",fTitle:"title",fDesc:"description",fTags:"tags",fRelated:"related",dTitle:"title",dIssue:"issue",dFix:"fix",dProblem:"problem",dSetup:"setup",dResults:"results",dWhere:"location",dRelated:"related"};
+const FIELD_MAP={dfVenue:"venue",dfDue:"deadline",dfLink:"link",dBody:"body",fTitle:"title",fDesc:"description",fTags:"tags",fRelated:"related",dTitle:"title",dIssue:"issue",dFix:"fix",dProblem:"problem",dSetup:"setup",dResults:"results",dWhere:"location",dRelated:"related"};
 
 $("#drawer").classList.toggle("full",!!ui.full);
 
@@ -2522,7 +2553,7 @@ $("#drawer").addEventListener("click",e=>{
   if(openKind==="topic"){ topicDrawerClick(e); return }
   const mv=e.target.closest("[data-mdedit]"); if(mv && !e.target.closest("a") && !String(getSelection())) mdEdit(mv.dataset.mdedit);
   if(e.target.closest("#notePost")) postNote();
-  fileDrawerClick(e);
+  fileDrawerClick(e); draftDrawerClick(e);
   if(e.target.closest("#dDelete") && confirm("Delete "+openId+"? This can't be undone.")){api({op:"delete",id:openId});closeDrawer()}
 });
 $("#drawer").addEventListener("input",e=>{
@@ -2552,7 +2583,7 @@ $("#drawer").addEventListener("focusout",e=>{
   else if(pendingRefresh && !$("#drawer").contains(e.relatedTarget)){pendingRefresh=false;refresh()}
 });
 $("#drawer").addEventListener("keydown",e=>{
-  if(["fTitle","fTags","fRelated","dTitle","dWhere","dRelated","lTitle","lShort","lAuthors","lYear","lVenue","lTags","iTitle","iBuilds","iTags","tTitle"].includes(e.target.id) && e.key==="Enter"){e.preventDefault();e.target.blur()}
+  if(["dfVenue","dfLink","fTitle","fTags","fRelated","dTitle","dWhere","dRelated","lTitle","lShort","lAuthors","lYear","lVenue","lTags","iTitle","iBuilds","iTags","tTitle"].includes(e.target.id) && e.key==="Enter"){e.preventDefault();e.target.blur()}
   if(e.target.id==="noteInput" && e.key==="Enter" && (e.metaKey||e.ctrlKey)) postNote();
 });
 function postNote(){const t=$("#noteInput");if(!t.value.trim())return;const v=t.value;t.value="";
@@ -2980,8 +3011,118 @@ function fileDrawerClick(e){
   if(e.target.closest("[data-frefetch]")){ toast("Fetching the page again…","link");
     http(`/api/p/${encodeURIComponent(cur)}/refetch`,{id:f.id}).then(j=>{ S=j; version=j.version; render(); toast(j.changed?"Updated with the page's new text":"The page hasn't changed","check") }).catch(er=>toast(er.message,"alert")) }
 }
+/* ---------- paper drafts (D ids): LaTeX folders on someone's computer, synced here with `bb draft-sync` ---------- */
+const DSTAT = {drafting:{label:"Drafting",c:"var(--doing)"}, review:{label:"Internal review",c:"var(--p2)"}, submitted:{label:"Submitted",c:"var(--accent)"},
+  revision:{label:"In revision",c:"var(--decide)"}, accepted:{label:"Accepted",c:"var(--done)"}, published:{label:"Published",c:"var(--done)"}, parked:{label:"Parked",c:"var(--skip)"}};
+const pdrafts = () => (S&&S.drafts)||[];
+const lastV = d => d.versions[d.versions.length-1];
+const draftUrl = (d,what,q) => `/api/p/${encodeURIComponent(cur)}/drafts/${d.id}${what?"/"+what:""}`+(q?"?"+new URLSearchParams(q):"");
+const num = n => (n||0).toLocaleString("en-US"), many = (n,w) => `${num(n)} ${w}${n===1?"":"s"}`;
+let draftShow=null; const dCache={};   // draftShow: the source lines or diff open in the drawer; dCache: url+version → answer (null while loading)
+function dueHTML(d){
+  if(!d.deadline) return "";
+  const [y,m,day]=d.deadline.split("-").map(Number), t=new Date(), n=Math.round((Date.UTC(y,m-1,day)-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5);
+  const date=new Date(y,m-1,day).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:y===t.getFullYear()?undefined:"numeric"});
+  const live=["drafting","review","revision"].includes(d.status);
+  return `<span class="due${live&&n<=14?" soon":""}" title="Deadline ${esc(d.deadline)}">${date}${live?` · ${n>0?many(n,"day")+" left":n?many(-n,"day")+" late":"today"}`:""}</span>`;
+}
+function draftWarn(d){   // what needs attention before sharing the PDF
+  const v=lastV(d); if(!v) return "";
+  return [!v.pdf?"No PDF":v.stale?"PDF older than the source":"", v.undefined?many(v.undefined,"undefined reference"):"", v.todos?many(v.todos,"to-do")+" in the text":"",
+    v.dirty?many(v.dirty,"uncommitted file"):"", v.warnings?many(v.warnings,"file")+" missing":""].filter(Boolean).map(t=>`<span class="chip P2">${t}</span>`).join("");
+}
+function draftRow(d){
+  const v=lastV(d), w=draftWarn(d);
+  return `<div class="prow drow" data-id="${d.id}"><span class="muted" style="display:flex">${ic("note")}</span><span class="rid">${d.id}</span>
+    <div class="pmain"><div class="ptitle">${d.pinned?`<span style="color:var(--p2)" title="Pinned">★</span> `:""}${esc(d.title)}</div>
+      <div class="psub">${esc([d.venue,v&&v.pages?many(v.pages,"page"):"",v?num(v.words)+" words":"",v?"synced "+ago(v.at):"never synced"].filter(Boolean).join(" · "))}</div>${w?`<div class="dwarn">${w}</div>`:""}</div>
+    <span class="rmeta">${dueHTML(d)}<span class="status" style="--sc:${DSTAT[d.status].c}">${DSTAT[d.status].label}</span>
+      ${v&&v.pdf?`<a class="btn small" href="${draftUrl(d,"pdf")}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${ic("file","sm")}PDF</a>`:""}</span></div>`;
+}
+function renderDrafts(){
+  const done=d=>["accepted","published","parked"].includes(d.status);
+  const list=[...pdrafts()].sort((a,b)=>(!!b.pinned-!!a.pinned)||(done(a)-done(b))||(a.deadline||"9").localeCompare(b.deadline||"9")||b.updated.localeCompare(a.updated));
+  $("#dlist").innerHTML=list.length?list.map(draftRow).join(""):emptyHTML("note","No drafts yet. Add a paper by its folder below, or ask Claude to do it.");
+}
+/* the drafts' folders are on the user's computer, out of the page's reach: hand over the command instead */
+const bbCmd = rest => `~/.claude/skills/brainboard/scripts/bb --who me -p ${cur} ${rest}`;
+const copyCmd = (c,msg) => navigator.clipboard?navigator.clipboard.writeText(c).then(()=>toast(msg,"copy"),()=>prompt("Copy this command:",c)):prompt("Copy this command:",c);
+$("#dfCopy").onclick=()=>{ const p=$("#dfPath").value.trim().replace(/^(['"])(.*)\1$/,"$2"); if(!p){ toast("Type the paper's folder first","alert"); $("#dfPath").focus(); return }
+  copyCmd(bbCmd(`draft-add '${p.replace(/'/g,"'\\''")}'`),"Copied. Run it in a terminal on that computer") };
+$("#dfPath").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); $("#dfCopy").click() } });
+$("#dfSync").onclick=()=>copyCmd(bbCmd("draft-sync"),"Copied. Run it in a terminal on that computer");
+function dLoad(d,url){   // fetch once per version, then redraw the drawer
+  const key=url+"#"+d.uid+lastV(d).manifest;
+  if(dCache[key]===undefined){ dCache[key]=null;
+    http(url).then(j=>{ dCache[key]=j },er=>{ dCache[key]={error:er.message} }).then(()=>{ if(openId===d.id&&view==="project") renderDrawer(d.id) }) }
+  return dCache[key];
+}
+function draftSourceHTML(d){
+  const s=draftShow; if(!s||s.uid!==d.uid) return "";
+  const j=dLoad(d,s.diff?draftUrl(d,"diff",{b:s.diff}):draftUrl(d,"source",{path:s.path}));
+  const head=s.diff?`What v${s.diff} changed`:esc(s.path);
+  const body=!j?`<div class="muted">Loading…</div>`:j.error?`<div class="muted">${esc(j.error)}</div>`
+    :`<pre class="ftext dsrc" id="dSrc">${s.diff?(j.text?j.text.split("\n").map(l=>`<span class="${/^(---|\+\+\+) v\d+\//.test(l)?"fh":l[0]==="+"?"add":l[0]==="-"?"del":""}">${esc(l)}</span>`).join("\n"):"No difference in the text.")
+      :j.text.split("\n").map((l,i)=>`<span${s.from&&i+1>=s.from&&i+1<=(s.to||s.from)?' class="hit"':""}>${String(i+1).padStart(4)}  ${esc(l)}</span>`).join("\n")}</pre>`;
+  return `<div class="sec" id="dSrcSec"><h5>${ic(s.diff?"pulse":"file","sm")}${head}<button class="ghost" data-dsrcx style="margin-left:auto">${ic("x","sm")}Close</button></h5>${body}</div>`;
+}
+function renderDraftDrawer(d,keepNote){
+  const D=$("#drawer"), v=lastV(d), m=v?dLoad(d,draftUrl(d)):null, ok=m&&!m.error, w=draftWarn(d), scrolled=$("#dSrc")?.scrollTop||0;
+  const top=ok?Math.max(1,...m.outline.map(o=>o.words)):1, web=u=>/^https?:\/\//.test(u||"");
+  const at=(p,n,t)=>`<button class="oline" data-dsrc="${esc(p)}" data-dline="${n}"><span class="t">${t}</span><span></span><span class="w">${esc(p.split("/").pop().replace(/\.tex$/,""))}:${n}</span></button>`;
+  D.innerHTML=`<div class="dhead"><span class="rid">${d.id}</span>
+      <textarea class="dtitle" id="fTitle" rows="1">${esc(d.title)}</textarea>
+      ${dBtns()}</div>
+    <div class="dbody">
+      <div class="timeline"><span>${ic("note","sm")}Draft</span>${v?`${v.pages?`<span>${many(v.pages,"page")}</span>`:""}<span title="Approximate: text only, without maths and tables">${num(v.words)} words${v.appendix_words?` + ${num(v.appendix_words)} in the appendix`:""}</span><span>${ic("clock","sm")}v${v.n} synced ${ago(v.at)} by ${esc(v.who)}</span>`:"<span>never synced</span>"}</div>
+      ${w?`<div class="dwarn">${w}</div>`:""}
+      <div class="pacts" style="margin-top:12px">${v&&v.pdf?`<a class="btn small primary" href="${draftUrl(d,"pdf")}" target="_blank" rel="noopener">${ic("file","sm")}Open PDF</a>`:""}
+        ${web(d.link)?`<a class="btn small" href="${esc(d.link)}" target="_blank" rel="noopener">${ic("link","sm")}Open link</a>`:""}
+        ${web(d.repo)?`<a class="btn small" href="${esc(d.repo)}" target="_blank" rel="noopener">${ic("link","sm")}Repository</a>`:""}
+        <button class="btn small" data-dsync>${ic("copy","sm")}Copy sync command</button>
+        <button class="btn small" data-fpin>${d.pinned?"★ Pinned":"☆ Pin"}</button></div>
+      <div class="ctrl">
+        <label>Status</label><div class="pills">${Object.entries(DSTAT).map(([k,s])=>`<button class="pill ${d.status===k?"on":""}" data-set-status="${k}" style="${d.status===k?`color:${s.c}`:""}">${s.label}</button>`).join("")}</div>
+        <label for="dfVenue">Venue</label><input class="inp" id="dfVenue" value="${esc(d.venue)}" placeholder="where it's going, e.g. AsiaCCS 2027">
+        <label for="dfDue">Deadline</label><input class="inp" type="date" id="dfDue" value="${esc(d.deadline)}">
+        <label for="dfLink">Link</label><input class="inp" id="dfLink" value="${esc(d.link)}" placeholder="Overleaf, submission site…">
+        <label for="fTags">Tags</label><input class="inp" id="fTags" value="${esc((d.tags||[]).join(", "))}" placeholder="comma-separated">
+        <label for="fRelated">For items</label><input class="inp" id="fRelated" value="${esc((d.related||[]).join(", "))}" placeholder="item or experiment ids, e.g. N05, X02">
+        ${d.path?`<label>Folder</label><div style="overflow-wrap:anywhere;font-size:13px"><code>${esc(d.path)}</code></div>`:""}
+        ${v&&v.commit?`<label>Commit</label><div style="font-size:13px;overflow-wrap:anywhere"><code>${esc(v.commit)}</code> on ${esc(v.branch)} · ${esc(v.subject)}</div>`:""}
+      </div>
+      <div class="sec"><h5>${ic("user","sm")}Description${micBtn("fDesc")}</h5>${mdView("fDesc",d.description,"field")}<textarea class="field${d.description?" hidden":""}" id="fDesc" rows="${rows(d.description,2,10)}" placeholder="The claim, who's on it, what's left to do…">${esc(d.description)}</textarea></div>
+      ${draftSourceHTML(d)}
+      ${!v?"":!m?`<div class="sec muted">Loading the outline…</div>`:m.error?`<div class="sec muted">${esc(m.error)}</div>`:`
+      ${m.outline.length?`<div class="sec"><h5>${ic("list","sm")}Outline</h5><div class="card" style="padding:6px 0;overflow:hidden">${m.outline.map(o=>`<button class="oline l${o.level}" data-dsrc="${esc(o.file)}" data-dline="${o.line}" title="${esc(o.file)}:${o.line}"><span class="t">${esc(o.title)}${o.appendix&&o.level<2?` <span class="muted">appendix</span>`:""}</span><span class="track"><i style="width:${o.words/top*100}%"></i></span><span class="w">${o.words?num(o.words):""}</span></button>`).join("")}</div></div>`:""}
+      ${m.todos.length?`<div class="sec"><h5>${ic("flag","sm")}To-dos in the text (${m.todos.length})</h5><div class="card" style="padding:6px 0;overflow:hidden">${m.todos.map(t=>at(t.file,t.line,esc(t.text))).join("")}</div></div>`:""}
+      ${m.undefined.length?`<div class="sec"><h5>${ic("alert","sm")}Undefined in the last build</h5><div>${m.undefined.map(x=>`<code>${esc(x)}</code>`).join(" ")}</div></div>`:""}
+      ${m.warnings.length?`<div class="sec"><h5>${ic("alert","sm")}Not sent</h5><div>${m.warnings.map(esc).join("<br>")}</div></div>`:""}
+      <div class="sec"><h5>${ic("folder","sm")}Source files</h5><div class="srcs">${m.sources.map(s=>`<button class="chip tag" data-dsrc="${esc(s.path)}">${esc(s.path)}</button>`).join(" ")}</div></div>`}
+      ${v?`<div class="sec"><h5>${ic("clock","sm")}Versions</h5><div class="card">${[...d.versions].reverse().map((x,i,a)=>{ const p=a[i+1], dw=p?x.words-p.words:0;
+        return `<div class="vrow"><b>v${x.n}</b><div class="g"><div>${ago(x.at)} by ${esc(x.who)} · ${x.pages?many(x.pages,"page")+" · ":""}${num(x.words)} words${dw?` <span class="muted">(${dw>0?"+":"−"}${num(Math.abs(dw))})</span>`:""}</div>
+          ${x.changed.length?`<div class="muted">${esc(x.changed.join(", "))}</div>`:""}</div>${p?`<button class="btn small" data-ddiff="${x.n}">Changes</button>`:""}${x.pdf?`<a class="btn small" href="${draftUrl(d,"pdf",{v:x.n})}" target="_blank" rel="noopener">PDF</a>`:""}</div>` }).join("")}</div></div>`:""}
+      ${notesHTML(d,keepNote)}
+      <div class="sec" style="margin-top:30px;display:flex;justify-content:space-between;align-items:center">
+        <span class="muted" style="font-size:12px;display:flex;gap:5px;align-items:center">${ic("clock","sm")}Updated ${ago(d.updated)}</span>
+        <button class="ghost danger" id="dDelete" title="Only from the board; the paper's folder stays as it is">${ic("trash","sm")}Delete draft</button></div>
+    </div>`;
+  autosize($("#fTitle"));
+  const src=$("#dSrc"); if(src){ if(draftShow.jump!==false){ draftShow.jump=false; $("#dSrcSec").scrollIntoView({block:"start"}); const h=src.querySelector(".hit"); src.scrollTop=h?h.offsetTop-src.offsetTop-30:0 } else src.scrollTop=scrolled }
+}
+function draftDrawerClick(e){
+  const d=pdrafts().find(x=>x.id===openId); if(!d) return;
+  if(e.target.closest("[data-fpin]")){ upd(d.id,{pinned:!d.pinned}); return }
+  if(e.target.closest("[data-dsync]")){ copyCmd(bbCmd("draft-sync "+d.id),"Copied. Run it in a terminal on that computer"); return }
+  if(e.target.closest("[data-dsrcx]")){ draftShow=null; renderDrawer(d.id); return }
+  const s=e.target.closest("[data-dsrc]"), x=e.target.closest("[data-ddiff]"); if(!s&&!x) return;
+  const n=s?+s.dataset.dline||0:0;
+  draftShow=s?{uid:d.uid,path:s.dataset.dsrc,from:n,to:n}:{uid:d.uid,diff:+x.dataset.ddiff};
+  renderDrawer(d.id);
+}
+
 /* search the whole project (files by page/line, items, experiments, thoughts, its papers and ideas) */
-const PSTYPE = {item:"list", experiment:"flask", thought:"bulb", file:"file", paper:"book", idea:"spark"};
+const PSTYPE = {item:"list", experiment:"flask", thought:"bulb", file:"file", paper:"book", idea:"spark", draft:"note"};
 function psTitle(r){
   const id=r.id;
   if(id[0]==="P"){ const p=findPaper(id); return p?(p.short&&!p.title.toLowerCase().startsWith(p.short.toLowerCase())?p.short+": ":"")+p.title:id }
@@ -3022,6 +3163,8 @@ document.addEventListener("click",e=>{
   if(id[0]==="P"){ const p=findPaper(id); if(pg&&p&&p.pdf) window.open(`/api/library/pdf/${id}#page=${pg}`,"_blank","noopener"); else openPaper(id); return }
   if(id[0]==="I"){ openIdea(id); return }
   if(id[0]==="T"){ go(`#/${encodeURIComponent(cur)}/thoughts`); return }
+  const sl=id[0]==="D"&&(o.dataset.psat||"").match(/^(.+) L(\d+)-(\d+)$/);
+  if(sl) draftShow={uid:(pdrafts().find(x=>x.id===id)||{}).uid,path:sl[1],from:+sl[2],to:+sl[3]};
   const f=pfiles().find(x=>x.id===id);
   if(f&&pg&&f.mime==="application/pdf"){ window.open(fileUrl(f)+`#page=${pg}`,"_blank","noopener"); return }
   if(findRec(id)) openDrawer(id);
