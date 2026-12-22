@@ -298,6 +298,41 @@ h2 .ic{color:var(--ink3)}
 .wrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wrow .pn{color:var(--ink3);font-size:13px;white-space:nowrap;max-width:30%;overflow:hidden;text-overflow:ellipsis}
 
+/* calendar: each day's to-dos are items with a due day */
+.cal{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:18px;align-items:start}
+@media (max-width:1180px){.cal{grid-template-columns:minmax(0,1fr)}}
+.calm{padding:16px}
+.calh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.calh h3{margin:0 auto 0 4px;font-size:17px;font-weight:500;letter-spacing:-.01em}
+.calw,.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.calw span{font-size:12px;color:var(--ink3);padding:0 6px 4px}
+.cday{min-height:104px;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--panel);cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;transition:border-color .15s,background-color .15s}
+.cday:hover{border-color:var(--line2)}
+.cday.out{background:transparent;border-style:dashed}.cday.out .dn{color:var(--ink3)}
+.cday.wkend{background:var(--panel2)}
+.cday.pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cday.over{border-color:var(--accent);background:var(--accent-soft)}
+.cday .dn{font-size:12.5px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px;color:var(--ink2)}
+.cday .dn b{font-weight:500;width:22px;height:22px;display:grid;place-items:center;border-radius:50%}
+.cday.today .dn b{background:var(--accent);color:var(--panel)}
+.cday .dn .k{margin-left:auto;font-size:11.5px;color:var(--ink3)}.cday .dn .k.late{color:var(--p1)}
+.cchip{font-size:12px;line-height:1.3;padding:2px 6px;border-radius:6px;background:var(--accent-soft);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-left:2.5px solid var(--cc,var(--accent))}
+.cchip.done{background:transparent;color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--line2)}
+.cchip.late{background:var(--p1-soft)}
+.cday .more{font-size:11.5px;color:var(--ink3);padding-left:6px}
+.cday .dots{display:none}.cday .dots i{width:6px;height:6px;border-radius:50%;background:var(--accent)}.cday .dots i.done{background:var(--line2)}
+@media (max-width:700px){.calg,.calw{gap:4px}.cday{min-height:58px;padding:4px;align-items:center}.cchip,.cday .more,.cday .dn .k{display:none}.cday .dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}.calw span{padding:0 0 4px;text-align:center}}
+.cald{padding:18px;position:sticky;top:76px}
+.cald h3{margin:0;font-size:19px;font-weight:500;letter-spacing:-.012em}
+.cald .sub{color:var(--ink3);font-size:13px;margin:3px 0 14px;display:flex;gap:10px;align-items:center}
+.cald .track{flex:1;max-width:140px}
+.cald .card.list{box-shadow:none}
+.cald h5{margin:18px 0 8px;font-size:13px;font-weight:500;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.cald .late h5{color:var(--p1)}
+.caladd{display:flex;gap:8px;margin-top:12px}.caladd .inp{flex:1}
+.cald .sel{width:100%;margin-top:10px}
+#calDay .row[draggable]{cursor:grab}
+
 /* paper drafts */
 .prow.drow .psub{white-space:normal}
 .prow.drow .rmeta{display:flex;max-width:none;flex-wrap:nowrap;gap:14px}
@@ -632,6 +667,12 @@ dialog .df{padding:0 22px 18px;display:flex;justify-content:flex-end;gap:8px}
 .dtitle:hover{border-color:var(--line)}
 .dtitle:focus{border-color:var(--accent)}
 .dbody{overflow-y:auto;padding:16px 20px 30px;flex:1}
+/* jump to the top or the end of a long panel (long note threads) */
+.djump{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));z-index:52;display:flex;flex-direction:column;gap:6px;opacity:0;pointer-events:none;transform:translateX(12px);transition:opacity .2s,transform .2s var(--ease)}
+.djump.on{opacity:1;pointer-events:auto;transform:none}
+.djump .iconbtn{width:38px;height:38px;border-radius:50%;box-shadow:var(--shadow-lg);background:var(--panel)}
+.djump .iconbtn:disabled{display:none}
+.drawer.jumpy .dbody{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .ctrl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px 12px;align-items:center;margin-bottom:18px}
 .ctrl>label{font-size:14px;color:var(--ink2)}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
@@ -873,6 +914,7 @@ dialog[open]::backdrop{animation:fadein .2s}
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 4h6M9 13v2M15 13v2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
   <symbol id="i-quote" viewBox="0 0 24 24"><path d="M6 7h4v4c0 3-2 5-4 6M14 7h4v4c0 3-2 5-4 6"/></symbol>
@@ -933,6 +975,7 @@ dialog[open]::backdrop{animation:fadein .2s}
       <button data-tab="map"><svg class="ic"><use href="#i-map"/></svg>Map <span class="n" id="nMap"></span></button>
       <button data-tab="items"><svg class="ic"><use href="#i-list"/></svg>Items <span class="n" id="nItems"></span></button>
       <button data-tab="board"><svg class="ic"><use href="#i-kanban"/></svg>Board</button>
+      <button data-tab="calendar"><svg class="ic"><use href="#i-cal"/></svg>Calendar <span class="n" id="nCal"></span></button>
       <button data-tab="experiments"><svg class="ic"><use href="#i-flask"/></svg>Experiments <span class="n" id="nExps"></span></button>
       <button data-tab="drafts"><svg class="ic"><use href="#i-note"/></svg>Drafts <span class="n" id="nDrafts"></span></button>
       <button data-tab="files"><svg class="ic"><use href="#i-folder"/></svg>Files <span class="n" id="nFiles"></span></button>
@@ -1017,6 +1060,7 @@ dialog[open]::backdrop{animation:fadein .2s}
       <p><b>Statuses.</b> <span class="chip st"><svg class="ic"><use href="#i-todo"/></svg>To do</span> → <span class="chip st"><svg class="ic"><use href="#i-doing"/></svg>Doing</span> → <span class="chip st"><svg class="ic"><use href="#i-done"/></svg>Done</span>. Use <span class="chip st"><svg class="ic"><use href="#i-decide"/></svg>Needs decision</span> when something is waiting on <i>you</i> to choose, <span class="chip st"><svg class="ic"><use href="#i-blocked"/></svg>Blocked</span> when it's waiting on something else, and <span class="chip st"><svg class="ic"><use href="#i-skip"/></svg>Won't fix</span> to drop it (dropped items don't count against your %).</p>
       <p><b>Experiments.</b> Each project also has an Experiments tab for side runs (reruns, ablations, quick adjustments): the question, the setup, where it runs, the results and an outcome (<span class="chip out" style="color:var(--done)">Worked</span> <span class="chip out" style="color:var(--p2)">Inconclusive</span> <span class="chip out" style="color:var(--p1)">Didn't work</span>). Link an experiment to the items it informs, and it shows up on those items too. Experiments don't count toward the % ring.</p>
       <p><b>Map.</b> Each project's Map tab is a mind map of the research: the questions and goals at the top, the hypotheses, experiments and tasks that pursue them, what they found (<i>insights</i>) and what that opens up (<i>directions</i>). The strip above it counts what's open (questions, running experiments, open directions; click one to highlight them), and every branch shows how much of the work under it is done. Hover a card and press <b>+</b> to add below it (Tab cycles the kind; Enter adds and keeps the box open for the next one); drag a card onto another to move it there; click to open it. Every experiment is on the map, the unplaced ones in an <i>Unsorted</i> group; tasks, files and thoughts join when you place them (“On the map” in their panel). Scroll to pan, pinch or ⌘-scroll to zoom, <b>f</b> fits everything. Agents work on it with <code>bb map</code> and <code>bb node-add</code>.</p>
+      <p><b>Calendar.</b> Each project's Calendar tab is a month view with a to-do list per day. Click a day to see its list and add to it; drag a to-do onto another day to move it; on today you also see what's overdue, and can move it all to today. A to-do is an ordinary item with a day (“Planned for” in its panel), so it has notes, status and owner, and shows up in Items and Board too. Agents use <code>bb todo</code>, <code>bb todo-add "…" --day tomorrow</code>, <code>bb done N12</code>.</p>
       <p><b>Drafts.</b> Each project's Drafts tab gathers the papers you're writing in LaTeX. They stay in their own folders on your computer; <code>bb draft-add FOLDER</code> puts one here and <code>bb draft-sync</code> sends its current state (or ask your agent to). You get the latest PDF on any device, the venue and deadline, an outline with rough word counts, what still needs attention (to-dos, undefined references, a PDF older than the source), and what each version changed. Agents read the source with <code>bb draft-text D01</code>, and project search covers it.</p>
       <p><b>Files.</b> Each project has a Files tab for everything else that isn't a paper: specs, slides, data notes, code, links (the page's text is saved too) and docs you write right there (meeting notes, plans). Text is extracted so agents can read it (<code>bb file-text F03</code>) and search it together with the project's items, experiments, thoughts, papers and ideas: type a question in the Files tab and press Enter, or ask an agent (<code>bb search</code>). <i>Copy project context</i> puts the whole project, as Markdown, on your clipboard for any chat; agents get the same with <code>bb context</code>.</p>
       <p><b>Library.</b> <b>Library</b> in the sidebar is the paper library, shared by all projects. Add papers by arXiv id, DOI or link, or drop PDFs on the page; details are looked up and the text is extracted so agents can read and search it (<code>bb paper-text</code>, <code>bb grep</code>). Each paper keeps your reading status, your own summary, a <i>card</i> written by an agent after reading it, and a notes thread. Tag a paper to projects and it shows in that project's Papers tab.</p>
@@ -1110,6 +1154,13 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
       <div class="board" id="board"></div>
     </section>
 
+    <section class="tab" id="tab-calendar">
+      <div class="cal">
+        <div class="card calm" id="calMonth"></div>
+        <div class="card cald" id="calDay"></div>
+      </div>
+    </section>
+
     <section class="tab" id="tab-experiments">
       <div class="filters">
         <div class="searchbox"><svg class="ic"><use href="#i-search"/></svg><input class="search" id="xq" placeholder="Search experiments, setups, results, notes…"></div>
@@ -1174,6 +1225,7 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
 
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<div class="djump" id="djump"><button class="iconbtn" data-jump="top" title="Back to the top" aria-label="Back to the top"><svg class="ic sm" style="transform:rotate(180deg)"><use href="#i-down"/></svg></button><button class="iconbtn" data-jump="end" title="Jump to the end (latest notes)" aria-label="Jump to the end"><svg class="ic sm"><use href="#i-down"/></svg></button></div>
 <div class="toast" id="toast"></div>
 <dialog id="find" aria-label="Search"><div class="fi"><svg class="ic"><use href="#i-search"/></svg><input id="findIn" autocomplete="off" spellcheck="false" aria-label="Search"><kbd>Esc</kbd></div><div id="findList"></div></dialog>
 <dialog id="ask"><form method="dialog"><div class="dh"><h3 id="askT"></h3></div><div class="db"><input class="inp" id="askIn" autocomplete="off" aria-labelledby="askT"></div>
@@ -1222,7 +1274,7 @@ const TEMPLATES = {
   software:{label:"Software",cats:["Inbox","Features","Bugs","Infra","Docs"]},
   personal:{label:"Personal",cats:["Inbox","Health","Errands","Learning","Admin"]},
 };
-const TABS = ["focus","map","items","board","experiments","drafts","files","papers","thoughts","activity","settings"];
+const TABS = ["focus","map","items","board","calendar","experiments","drafts","files","papers","thoughts","activity","settings"];
 const ME = "me";   // the server signs a person's own edits with their account name
 /* session ended (signed out elsewhere, password changed, 90 days idle): reloading shows the login page. Unsaved text stays put. */
 { const raw=window.fetch.bind(window); let told=false;
@@ -1515,7 +1567,7 @@ function newAction(){
   if(view==="home") return ["New project",openNewProject];
   if(view==="library") return {ideas:["New idea",()=>newIdea(ui.lib.iproj||"")],topics:["New topic",()=>newTopic("")],chat:null}[ui.lib.tab]??(ui.lib.tab==="chat"?null:["Add paper",()=>{ const i=$("#laddL input"); i.scrollIntoView({block:"center"}); i.focus() }]);
   if(view!=="project") return null;
-  return {map:["New question",()=>openAdd("")],experiments:["New experiment",newExp],drafts:["Add draft",()=>{ const i=$("#dfPath"); i.scrollIntoView({block:"center"}); i.focus() }],files:["New doc",newDoc],papers:["Add paper",()=>{ const i=$("#laddP input"); if(i){ i.scrollIntoView({block:"center"}); i.focus() } }],settings:null}[curTab()]??(curTab()==="settings"?null:["New item",newItem]) }
+  return {map:["New question",()=>openAdd("")],calendar:["New to-do",()=>{ const i=$("#calNew"); if(i){ i.scrollIntoView({block:"center"}); i.focus() } }],experiments:["New experiment",newExp],drafts:["Add draft",()=>{ const i=$("#dfPath"); i.scrollIntoView({block:"center"}); i.focus() }],files:["New doc",newDoc],papers:["Add paper",()=>{ const i=$("#laddP input"); if(i){ i.scrollIntoView({block:"center"}); i.focus() } }],settings:null}[curTab()]??(curTab()==="settings"?null:["New item",newItem]) }
 $("#newBtn").onclick=e=>{ e.stopPropagation(); const a=newAction(); if(a) a[1]() };
 $("#backBtn").onclick=()=>history.back(); $("#fwdBtn").onclick=()=>history.forward();
 /* sidebar: folds away on wide screens, slides over on narrow ones */
@@ -1620,7 +1672,9 @@ function paint(){
   const t=curTab();
   const nm=nodes().filter(n=>!finished(n)&&n.kind!=="insight"&&n.kind!=="note").length;
   $("#nMap").textContent=nm?nm+" open":""; $("#nMap").style.display=nm?"":"none";
-  if(t==="focus") renderFocus(); if(t==="map") renderMap(); if(t==="items") renderItems(); if(t==="board") renderBoard();
+  const nc=S.items.filter(i=>i.due&&i.due<=dayKey(new Date())&&isOpen(i)).length;
+  $("#nCal").textContent=nc||""; $("#nCal").style.display=nc?"":"none";
+  if(t==="focus") renderFocus(); if(t==="map") renderMap(); if(t==="items") renderItems(); if(t==="board") renderBoard(); if(t==="calendar") renderCal();
   if(t==="experiments") renderExps(); if(t==="drafts") renderDrafts(); if(t==="files") renderFiles(); if(t==="papers") renderProjPapers(); if(t==="thoughts") renderThoughts(); if(t==="activity") renderActivity(); if(t==="settings") renderSettings();
   if(openId) openKind!=="rec"?renderLibDrawer():renderDrawer(openId);
   if(!LB && !render.libLoading){ render.libLoading=true; loadLib().then(()=>{ if(view==="project"&&S) render() }).catch(()=>{}) }
@@ -1628,7 +1682,7 @@ function paint(){
   $("#nPapers").textContent=np||""; $("#nPapers").style.display=np?"":"none";
   syncMic();
 }
-const HEADS={items:["Items","Everything to do on this project, by category"],board:["Board","Drag cards between columns, or click one for details"],experiments:["Experiments","Reruns, ablations and quick checks: what you ran, why, and what came out"],
+const HEADS={items:["Items","Everything to do on this project, by category"],calendar:["Calendar","What to work on each day. Every to-do is an item, with its notes and status"],board:["Board","Drag cards between columns, or click one for details"],experiments:["Experiments","Reruns, ablations and quick checks: what you ran, why, and what came out"],
   drafts:["Drafts","The papers you're writing: latest PDF, outline and what changed"],
   files:["Files","Specs, slides, data notes, links and docs your agents can read"],papers:["Papers","From the library, tagged to this project, with the ideas they led to"],thoughts:["Thoughts","Write it down so you can stop holding it in your head"],
   activity:["Activity","Who changed what, most recent first"],settings:["Settings","Name, look, categories and people"],map:["Map",""]};
@@ -1746,6 +1800,72 @@ function renderBoard(){
       ${its.map(i=>`<div class="bcard" draggable="true" data-id="${i.id}"><div class="m"><span class="rid">${i.id}</span><span class="chip ${i.priority}">${i.priority}</span>${i.status==="skip"?'<span class="chip st">won\'t fix</span>':""}<span style="margin-left:auto;display:flex;gap:6px;align-items:center">${(i.notes||[]).length?`<span class="muted" style="font-size:11.5px;display:flex;gap:3px;align-items:center">${ic("msg","sm")}${i.notes.length}</span>`:""}${ownerDot(i.owner)}</span></div>
         <div class="t">${esc(i.title)}</div>${i.progress>0&&i.status!=="done"?`<div class="mini" style="width:100%"><i style="width:${i.progress}%"></i></div>`:""}</div>`).join("")}</div>`}).join("");
 }
+/* ---------- calendar: an item with a `due` day is a to-do for that day ---------- */
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const dayOf = k => { const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d) };
+const addDays = (k,n) => { const d=dayOf(k); d.setDate(d.getDate()+n); return dayKey(d) };
+function dayName(k){ const t=dayKey(new Date()); if(k===t) return "Today"; if(k===addDays(t,1)) return "Tomorrow"; if(k===addDays(t,-1)) return "Yesterday";
+  const d=dayOf(k); return d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}) }
+const dayWord = k => { const n=dayName(k); return /^(Today|Tomorrow|Yesterday)$/.test(n)?n.toLowerCase():n };   // mid-sentence
+const calUi = () => { ui.cal=ui.cal||{}; const t=dayKey(new Date()); if(!ui.cal.day) ui.cal.day=t; if(!ui.cal.month) ui.cal.month=ui.cal.day.slice(0,7); return ui.cal };
+const byDay = (a,b) => (!isOpen(a)-!isOpen(b)) || byPri(a,b);
+function calShow(k){ const c=calUi(); c.day=k; c.month=k.slice(0,7); persist(); if(openId) closeDrawer(); go(`#/${encodeURIComponent(cur)}/calendar`); renderCal() }
+function renderCal(){
+  const c=calUi(), today=dayKey(new Date()), [y,m]=c.month.split("-").map(Number);
+  const first=new Date(y,m-1,1), start=new Date(first); start.setDate(1-(first.getDay()+6)%7);   // weeks start on Monday
+  const weeks=Math.ceil(((first.getDay()+6)%7+new Date(y,m,0).getDate())/7);
+  const due={}; for(const i of S.items) if(i.due) (due[i.due]=due[i.due]||[]).push(i);
+  const wd=[...Array(7)].map((_,i)=>new Date(2024,0,1+i).toLocaleDateString(undefined,{weekday:"short"}));
+  let cells="";
+  for(let n=0;n<weeks*7;n++){ const d=new Date(start); d.setDate(start.getDate()+n); const k=dayKey(d), its=(due[k]||[]).sort(byDay), open=its.filter(isOpen).length, late=k<today&&open;
+    cells+=`<div class="cday${d.getMonth()!==m-1?" out":""}${d.getDay()%6===0?" wkend":""}${k===today?" today":""}${k===c.day?" pick":""}" data-day="${k}" role="button" tabindex="0" aria-label="${esc(d.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"}))}: ${its.length} to-dos">
+      <span class="dn"><b>${d.getDate()}</b>${its.length?`<span class="k${late?" late":""}" title="${late?open+" not done":""}">${its.length-open}/${its.length}</span>`:""}</span>
+      ${its.slice(0,3).map(i=>`<span class="cchip${isOpen(i)?"":" done"}${late&&isOpen(i)?" late":""}" draggable="true" data-cid="${i.id}" style="--cc:var(--${i.priority.toLowerCase()})" title="${i.id} · ${esc(i.title)}">${esc(i.title)}</span>`).join("")}
+      ${its.length>3?`<span class="more">+${its.length-3} more</span>`:""}
+      <span class="dots">${its.slice(0,6).map(i=>`<i class="${isOpen(i)?"":"done"}"></i>`).join("")}</span></div>` }
+  $("#calMonth").innerHTML=`<div class="calh"><h3>${first.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</h3>
+      <button class="btn small" data-calmove="today">Today</button>
+      <button class="iconbtn" data-calmove="-1" title="Previous month" aria-label="Previous month">${ic("back","sm")}</button>
+      <button class="iconbtn" data-calmove="1" title="Next month" aria-label="Next month">${ic("arrow","sm")}</button></div>
+    <div class="calw">${wd.map(w=>`<span>${esc(w)}</span>`).join("")}</div><div class="calg">${cells}</div>`;
+  const its=(due[c.day]||[]).sort(byDay), done=its.filter(i=>!isOpen(i)).length, p=its.length?done/its.length*100:0;
+  const late=c.day===today?S.items.filter(i=>i.due&&i.due<today&&isOpen(i)).sort((a,b)=>a.due.localeCompare(b.due)||byPri(a,b)):[];
+  const spare=S.items.filter(i=>isOpen(i)&&i.due!==c.day).sort(byPri);
+  const lateRow=i=>rowHTML(i).replace(`<span class="rtitle"`,`<span class="rtitle" title="planned for ${esc(dayName(i.due))}"`).replace(`<span class="rid">${i.id}</span>`,`<span class="rid" title="${esc(i.due)}">${esc(dayOf(i.due).toLocaleDateString(undefined,{day:"numeric",month:"short"}))}</span>`);
+  const nc=document.activeElement&&document.activeElement.id==="calNew", keep=nc?$("#calNew").value:"";
+  $("#calDay").innerHTML=`<h3>${esc(dayOf(c.day).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"}))}${c.day===today?` <span class="chip st">today</span>`:""}</h3>
+    <div class="sub">${its.length?`${done} of ${its.length} done<span class="track"><i style="width:${p}%;background:var(--done)"></i></span>`:"Nothing planned"}</div>
+    ${its.length?`<div class="card list">${its.map(i=>rowHTML(i).replace('class="row','draggable="true" class="row')).join("")}</div>`:""}
+    <div class="caladd"><input class="inp" id="calNew" placeholder="Add a to-do for ${esc(dayWord(c.day))}…" aria-label="New to-do for this day"><button class="btn small primary" id="calAdd">${ic("plus","sm")}Add</button></div>
+    ${spare.length?`<select class="sel" id="calPick"><option value="">…or plan an open item for this day</option>${spare.map(i=>`<option value="${i.id}">${i.id} · ${i.priority} · ${esc(i.title.slice(0,70))}${i.due?` (now ${esc(dayName(i.due))})`:""}</option>`).join("")}</select>`:""}
+    ${late.length?`<div class="late"><h5>${ic("alert","sm")}Overdue (${late.length})<span style="margin-left:auto"><button class="btn small" data-calcarry>Move all to today</button></span></h5><div class="card list">${late.map(lateRow).join("")}</div></div>`:""}
+    <div class="muted" style="font-size:12.5px;margin-top:16px">Drag a to-do onto another day to move it. Click one for its notes, status and details.</div>`;
+  if(nc){ const i=$("#calNew"); i.value=keep; i.focus() }
+}
+async function calAddTodo(){
+  const i=$("#calNew"), t=i.value.trim(); if(!t) return;
+  i.value=""; await api({op:"add",fields:{title:t,due:calUi().day,priority:"P2"}}); $("#calNew")?.focus() }
+$("#tab-calendar").addEventListener("click",e=>{
+  const mv=e.target.closest("[data-calmove]"); if(mv){ const c=calUi();
+    if(mv.dataset.calmove==="today"){ c.day=dayKey(new Date()); c.month=c.day.slice(0,7) }
+    else { const [y,m]=c.month.split("-").map(Number), d=new Date(y,m-1+(+mv.dataset.calmove),1); c.month=dayKey(d).slice(0,7) }
+    persist(); renderCal(); return }
+  if(e.target.closest("#calAdd")){ calAddTodo(); return }
+  if(e.target.closest("[data-calcarry]")){ const t=dayKey(new Date()), late=S.items.filter(i=>i.due&&i.due<t&&isOpen(i));
+    (async()=>{ for(const i of late) await http(`/api/p/${cur}/op`,{op:"update",id:i.id,fields:{due:t}}); refresh(); toast(`Moved ${late.length} to today`) })(); return }
+  const ch=e.target.closest("[data-cid]"); if(ch){ openDrawer(ch.dataset.cid); return }
+  const d=e.target.closest("[data-day]"); if(d){ const c=calUi(); c.day=d.dataset.day; if(d.classList.contains("out")) c.month=c.day.slice(0,7); persist(); renderCal() }
+});
+$("#tab-calendar").addEventListener("keydown",e=>{
+  if(e.target.id==="calNew"&&e.key==="Enter"&&!e.isComposing){ e.preventDefault(); calAddTodo(); return }
+  const d=e.target.closest(".cday"); if(d&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); d.click() } });
+$("#tab-calendar").addEventListener("change",e=>{ if(e.target.id==="calPick"&&e.target.value) upd(e.target.value,{due:calUi().day}) });
+$("#tab-calendar").addEventListener("dragstart",e=>{ const c=e.target.closest("[data-cid],#calDay .row[data-id]"); if(c) e.dataTransfer.setData("text/todo",c.dataset.cid||c.dataset.id) });
+$("#tab-calendar").addEventListener("dragover",e=>{ const d=e.target.closest(".cday"); if(d&&e.dataTransfer.types.includes("text/todo")){ e.preventDefault(); document.querySelectorAll(".cday.over").forEach(x=>x!==d&&x.classList.remove("over")); d.classList.add("over") } });
+$("#tab-calendar").addEventListener("dragleave",e=>{ const d=e.target.closest(".cday"); if(d&&!d.contains(e.relatedTarget)) d.classList.remove("over") });
+$("#tab-calendar").addEventListener("drop",e=>{ const d=e.target.closest(".cday"), id=e.dataTransfer.getData("text/todo"); document.querySelectorAll(".cday.over").forEach(x=>x.classList.remove("over"));
+  if(!d||!id) return; e.preventDefault(); const it=S.items.find(i=>i.id===id); if(it&&it.due!==d.dataset.day){ upd(id,{due:d.dataset.day}); toast(`Moved to ${dayWord(d.dataset.day)}`,"cal") } });
+
 const exps = () => S.experiments||[];
 function dur(a,b){ if(!a) return ""; const s=Math.max(0,((b?new Date(b):Date.now())-new Date(a))/1000);
   if(s<3600) return Math.max(1,Math.round(s/60))+" min"; if(s<86400) return Math.floor(s/3600)+" h "+Math.round(s%3600/60)+" m"; return Math.floor(s/86400)+" d "+Math.round(s%86400/3600)+" h"; }
@@ -2267,6 +2387,15 @@ $("#newDlg").addEventListener("close",async()=>{
 $("#showArchived").onchange=e=>{ui.archived=e.target.checked;persist();renderHome()};
 
 /* ---------- drawer ---------- */
+/* top / end buttons: shown while an open panel is long enough to need them */
+function syncJump(){ const b=$("#drawer .dbody"), J=$("#djump"), on=$("#drawer").classList.contains("on")&&b&&b.scrollHeight>b.clientHeight+240;
+  J.classList.toggle("on",!!on); const D=$("#drawer"); if(D.classList.contains("jumpy")!==!!on) D.classList.toggle("jumpy",!!on); if(!on) return;
+  J.querySelector('[data-jump=top]').disabled=b.scrollTop<40; J.querySelector('[data-jump=end]').disabled=b.scrollTop+b.clientHeight>b.scrollHeight-40 }
+{ let q=0; const later=()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; syncJump() }) };
+  $("#drawer").addEventListener("scroll",later,true); addEventListener("resize",later);
+  new MutationObserver(later).observe($("#drawer"),{childList:true,subtree:true,attributes:true,attributeFilter:["class","style"]}) }
+$("#djump").onclick=e=>{ const k=e.target.closest("[data-jump]"), b=$("#drawer .dbody"); if(!k||!b) return;
+  b.scrollTo({top:k.dataset.jump==="top"?0:b.scrollHeight,behavior:still.matches?"auto":"smooth"}) };
 function openDrawer(id,push=true){openId=id;openKind="rec";renderDrawer(id);syncMic();showDrawer();
   if(push) history.replaceState(null,"",itemHash(id))}
 function closeDrawer(silent){openId=null;$("#drawer").classList.remove("on");$("#scrim").classList.remove("on");$("#drawer").setAttribute("aria-hidden","true");
@@ -2353,6 +2482,7 @@ function renderDrawer(id){
         <label>Progress</label><div class="slider"><input type="range" min="0" max="100" step="10" value="${pct(it)}" id="dProg"><b id="dProgV">${pct(it)}%</b></div>
         <label>Priority</label><div class="pills">${Object.keys(PRI).map(p=>`<button class="pill ${it.priority===p?"on":""}" data-set-pri="${p}" style="${it.priority===p?`color:var(--${p.toLowerCase()})`:""}">${ic("flag","sm")}${p} · ${PRI[p]}</button>`).join("")}</div>
         <label>Owner</label><div class="pills">${["",...(S.meta.people||[])].map(o=>`<button class="pill ${(it.owner||"")===o?"on":""}" data-set-owner="${esc(o)}">${o?ownerDot(o)+esc(o):"nobody"}</button>`).join("")}</div>
+        <label>Planned for</label><div style="display:flex;gap:8px;align-items:center"><input class="inp" type="date" id="dDue" value="${esc(it.due||"")}" style="max-width:190px">${it.due?`<a class="btn small" href="#/${encodeURIComponent(cur)}/calendar" data-calgo="${it.due}" title="Show this day on the calendar">${ic("cal","sm")}${esc(dayName(it.due))}</a><button class="ghost" data-nodue title="Take it off the calendar">${ic("x","sm")}</button>`:`<span class="muted" style="font-size:12.5px">not on the calendar</span>`}</div>
         <label>On the map</label><div>${parentSelect(it)}</div>
         <label>Category</label><select class="sel" id="dCat">${allCats().map(c=>`<option ${c===it.category?"selected":""}>${esc(c)}</option>`).join("")}</select>
         ${it.kind||(it.tags||[]).length?`<label>Type</label><div>${it.kind?`<span class="chip st">${esc(it.kind)}</span> `:""}${(it.tags||[]).map(t=>`<span class="chip tag">#${esc(t)}</span>`).join(" ")}</div>`:""}
@@ -2554,6 +2684,8 @@ $("#drawer").addEventListener("click",e=>{
   const mv=e.target.closest("[data-mdedit]"); if(mv && !e.target.closest("a") && !String(getSelection())) mdEdit(mv.dataset.mdedit);
   if(e.target.closest("#notePost")) postNote();
   fileDrawerClick(e); draftDrawerClick(e);
+  if(e.target.closest("[data-nodue]")) upd(openId,{due:""});
+  const cg=e.target.closest("[data-calgo]"); if(cg){ e.preventDefault(); calShow(cg.dataset.calgo) }
   if(e.target.closest("#dDelete") && confirm("Delete "+openId+"? This can't be undone.")){api({op:"delete",id:openId});closeDrawer()}
 });
 $("#drawer").addEventListener("input",e=>{
@@ -2566,6 +2698,7 @@ $("#drawer").addEventListener("change",e=>{
   if(e.target.id==="tParent"){ libApi({op:"topic_update",id:openId,fields:{parent:e.target.value}}); return }
   if(e.target.id==="dProg"){const v=+e.target.value;const it=S.items.find(i=>i.id===openId);const f={progress:v};if(v>0&&v<100&&it.status==="todo")f.status="doing";if(v===0&&it.status==="done")f.status="todo";upd(openId,f)}
   if(e.target.id==="dCat") upd(openId,{category:e.target.value});
+  if(e.target.id==="dDue") upd(openId,{due:e.target.value||""});
   if(e.target.id==="dParent") setParent(openId,e.target.value);
 });
 $("#drawer").addEventListener("focusout",e=>{

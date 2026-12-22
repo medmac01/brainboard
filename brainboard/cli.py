@@ -31,6 +31,11 @@ Examples
   python3 brainboard/cli.py thought "Ask whether to keep the baseline"
   python3 brainboard/cli.py project-add "Thesis" --icon 🎓 --cats "Chapters,Experiments,Admin"
 
+Calendar: an item with a `due` day is a to-do for that day (DAY = YYYY-MM-DD, today, tomorrow, +3, fri, …)
+  python3 brainboard/cli.py -p thesis todo                    # today's to-dos and the overdue ones (todo fri, todo --week)
+  python3 brainboard/cli.py -p thesis todo-add "Email the PC chair" --day tomorrow --priority P1
+  python3 brainboard/cli.py -p thesis done N12 · undone N12   # or note N12 "…", set N12 due=mon (due= unschedules)
+
 Files and resources of a project (F ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis file-add spec.pdf notes.md --desc "…" --tags eval --related N05
   python3 brainboard/cli.py -p thesis file-add --url https://example.org/post   # the page's text is kept
@@ -76,6 +81,7 @@ Author defaults to "claude"; override with --who or BRAINBOARD_WHO.
 """
 import argparse
 import base64
+import datetime as dt
 import getpass
 import json
 import os
@@ -429,7 +435,37 @@ def line(it):
         own = f" @{it['owner']}" if it.get("owner") else ""
         return f"{it['id']:<4} exp {it['status']:<8}  {it['title']}{out}{own}"
     own = f" @{it['owner']}" if it.get("owner") else ""
-    return f"{it['id']:<4} {it['priority']} {it['status']:<7} {it.get('progress', 0):>3}%  {it['title']}{own}"
+    due = f"  (due {it['due']})" if it.get("due") else ""
+    return f"{it['id']:<4} {it['priority']} {it['status']:<7} {it.get('progress', 0):>3}%  {it['title']}{own}{due}"
+
+
+WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def day(s):
+    """A day as YYYY-MM-DD from: 2027-01-31, 01-31, today, tomorrow, yesterday, +3, -1, mon…sun (the next one, today
+    included). '' / none / - = no day."""
+    s = str(s or "").strip().lower()
+    if s in ("", "none", "-"):
+        return ""
+    t = dt.date.today()
+    if s in ("today", "tod"):
+        return t.isoformat()
+    if s in ("tomorrow", "tmr", "tom"):
+        return (t + dt.timedelta(days=1)).isoformat()
+    if s == "yesterday":
+        return (t - dt.timedelta(days=1)).isoformat()
+    if s[:1] in "+-" and s[1:].isdigit():
+        return (t + dt.timedelta(days=int(s))).isoformat()
+    if s[:3] in WEEKDAYS and s.isalpha():
+        return (t + dt.timedelta(days=(WEEKDAYS.index(s[:3]) - t.weekday()) % 7)).isoformat()
+    for fmt in ("%Y-%m-%d", "%m-%d"):
+        try:
+            d = dt.datetime.strptime(s, fmt).date()
+            return (d.replace(year=t.year) if fmt == "%m-%d" else d).isoformat()
+        except ValueError:
+            pass
+    raise ValueError(f"not a day: {s!r} (try 2027-01-31, today, tomorrow, +3, fri)")
 
 
 def wrap(text, indent="    "):
@@ -544,7 +580,7 @@ def cmd_show(a, data):
             print("\n  DESCRIPTION\n" + wrap(it["description"]))
     if coll == "drafts":
         show_draft(a.slug, it)
-    for k in ("category", "kind" if coll != "nodes" else "-", "location", "sources", "tex", "tags", "related", "started", "ended"):
+    for k in ("category", "due", "kind" if coll != "nodes" else "-", "location", "sources", "tex", "tags", "related", "started", "ended"):
         if coll in ("files", "drafts"):
             break
         if it.get(k):
@@ -580,6 +616,8 @@ def cmd_set(a, data):
             fields[k] = [x for x in v.split(",") if x]
         elif k == "pinned":
             fields[k] = v.lower() in ("1", "true", "yes")
+        elif k == "due":
+            fields[k] = day(v)
         else:
             fields[k] = v
     print(line(core._locate(apply_op(a.slug, {"op": "update", "id": a.id, "fields": fields}, a.who), a.id)[0]))
@@ -597,8 +635,59 @@ def cmd_add(a, data):
     for k in ("issue", "fix", "location", "owner", "parent"):
         if getattr(a, k):
             f[k] = getattr(a, k)
+    if a.due:
+        f["due"] = day(a.due)
     new = apply_op(a.slug, {"op": "add", "fields": f}, a.who)
     print(line(new["items"][-1]))
+
+
+# ---------- calendar: items with a due day are that day's to-dos ----------
+def cmd_todo(a, data):
+    d0 = day(a.day or "today")
+    days = [(dt.date.fromisoformat(d0) + dt.timedelta(days=i)).isoformat() for i in range(7 if a.week else 1)]
+    today = dt.date.today().isoformat()
+    its = [i for i in data["items"] if i.get("due")]
+    late = [i for i in its if i["due"] < today and i["status"] not in ("done", "skip")] if today in days else []
+    if a.json:
+        return print(json.dumps({"days": {d: [i for i in its if i["due"] == d] for d in days}, "overdue": late}, indent=1, ensure_ascii=False))
+    key = lambda i: (i["status"] in ("done", "skip"), PRI_ORDER[i["priority"]], i["id"])
+    for d in days:
+        xs = sorted((i for i in its if i["due"] == d), key=key)
+        left = sum(i["status"] not in ("done", "skip") for i in xs)
+        print(f"{dt.date.fromisoformat(d):%a %d %b %Y}" + (" (today)" if d == today else "") + f"  {len(xs) - left}/{len(xs)} done")
+        for i in xs:
+            print(f"  [{'x' if i['status'] in ('done', 'skip') else ' '}] " + line(i).replace(f"  (due {d})", ""))
+    if late:
+        print(f"Overdue ({len(late)})")
+        for i in sorted(late, key=lambda i: (i["due"], PRI_ORDER[i["priority"]])):
+            print("  [ ] " + line(i))
+
+
+def cmd_todo_add(a, data):
+    f = {"title": a.title, "priority": a.priority, "due": day(a.day or "today")}
+    for k in ("issue", "owner", "parent"):
+        if getattr(a, k):
+            f[k] = getattr(a, k)
+    if a.cat:
+        f["category"] = a.cat
+    new = apply_op(a.slug, {"op": "add", "fields": f}, a.who)
+    print(line(new["items"][-1]))
+
+
+def _mark(a, status):
+    for id_ in a.ids:
+        it, coll = core._locate(load(a.slug), id_.upper())
+        if coll != "items":
+            raise ValueError(f"{id_} isn't an item (use set for experiments and map nodes)")
+        print(line(core._find(apply_op(a.slug, {"op": "update", "id": it["id"], "fields": {"status": status}}, a.who)["items"], it["id"])))
+
+
+def cmd_done(a, data):
+    _mark(a, "done")
+
+
+def cmd_undone(a, data):
+    _mark(a, "todo")
 
 
 def cmd_thought(a, data):
@@ -1405,6 +1494,16 @@ def main():
     p = sub.add_parser("add"); p.add_argument("title"); p.add_argument("--cat")
     p.add_argument("--priority", default="P2"); p.add_argument("--issue"); p.add_argument("--fix")
     p.add_argument("--location"); p.add_argument("--owner"); p.add_argument("--parent", help="put it on the map under this id (M..)")
+    p.add_argument("--due", help="the day it's planned for: YYYY-MM-DD, today, tomorrow, +3, fri (puts it on the calendar)")
+    p = sub.add_parser("todo", help="a day's to-dos from the calendar (default today, with the overdue ones)")
+    p.add_argument("day", nargs="?", help="YYYY-MM-DD, today, tomorrow, +3, fri, …"); p.add_argument("--week", action="store_true", help="7 days from DAY")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("todo-add", help="add a to-do for a day (an item with a due day)")
+    p.add_argument("title"); p.add_argument("--day", help="default today; YYYY-MM-DD, tomorrow, +3, fri, …")
+    p.add_argument("--priority", default="P2", choices=core.PRIORITIES); p.add_argument("--cat"); p.add_argument("--issue")
+    p.add_argument("--owner"); p.add_argument("--parent")
+    p = sub.add_parser("done", help="mark items done"); p.add_argument("ids", nargs="+")
+    p = sub.add_parser("undone", help="mark items not done (back to todo)"); p.add_argument("ids", nargs="+")
     p = sub.add_parser("map", help="the project's research map: questions, hypotheses, experiments, insights, directions")
     p.add_argument("--open", action="store_true", help="hide finished leaves"); p.add_argument("--full", action="store_true", help="with node bodies")
     p = sub.add_parser("node-add", help="add a map node (question, hypothesis, insight, direction, goal, note)")

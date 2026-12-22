@@ -529,7 +529,7 @@ def context(slug, level="normal"):
 
     def item(it):
         line = f"- {it['id']} [{it['priority']} {it['status']} {it.get('progress', 0)}%] {it['title']}" + (f" @{it['owner']}" if it.get("owner") else "") \
-            + (f" · {it['category']}" if it.get("category") else "")
+            + (f" · {it['category']}" if it.get("category") else "") + (f" · planned for {it['due']}" if it.get("due") else "")
         if brief:
             return line
         body = [line]
@@ -547,7 +547,7 @@ def context(slug, level="normal"):
         xs = [i for i in live if i["status"] in sts]
         if xs:
             out.append(f"\n## {label} ({len(xs)})")
-            out += [item(i) if sts != ("todo",) or i["priority"] == "P1" or full else f"- {i['id']} [{i['priority']}] {i['title']}" for i in xs]
+            out += [item(i) if sts != ("todo",) or i["priority"] == "P1" or full else f"- {i['id']} [{i['priority']}] {i['title']}" + (f" · planned for {i['due']}" if i.get("due") else "") for i in xs]
     done = [i for i in data["items"] if i["status"] == "done"]
     if done:
         out.append(f"\n## Done ({len(done)})")

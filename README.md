@@ -103,6 +103,7 @@ python3 brainboard/cli.py projects                     # * = project commands wi
 python3 brainboard/cli.py project-add "Thesis" --icon 🎓 --cats "Chapters,Experiments,Admin"
 python3 brainboard/cli.py -p thesis inbox              # notes/thoughts waiting for you, per item
 python3 brainboard/cli.py -p thesis summary | next | list | show ID | set ID k=v… | note ID "…" | add "title" | thought "…" | thoughts
+python3 brainboard/cli.py -p thesis todo [fri | --week] | todo-add "Email the chair" --day tomorrow | done N12 | undone N12 | set N12 due=mon
 python3 brainboard/cli.py -p thesis exp | exp-add "Rerun with seed 7" --problem "…" --where host:~/runs --related E09
 python3 brainboard/cli.py -p thesis set X01 status=done outcome=worked results="…"
 python3 brainboard/cli.py -p thesis project-set color=#0e8f87 archived=yes
@@ -125,7 +126,7 @@ parent, then the config default (`cli.py use SLUG`), then the only active projec
 ## Data
 `<home>/projects/<slug>.json` = `meta` (title, description, icon, color, categories, people, sources, archived,
 rev) · `items[]` (id, title, category, priority P1–P3, status todo/doing/decide/blocked/done/skip, progress,
-owner, location, anchor, issue, fix, sources, tags, notes[]) · `experiments[]` (id X…, title, status
+owner, location, anchor, issue, fix, sources, tags, due (YYYY-MM-DD: the day it's on the Calendar tab), notes[]) · `experiments[]` (id X…, title, status
 planned/running/done/failed/dropped, outcome worked/inconclusive/didnt, owner, problem, setup, location,
 results, related item ids, started, ended, notes[]) · `files[]` (id F…, kind file/link/doc, title, name, url,
 description, mime, size, sha256, blob, pages, lines, chars, tags, related, pinned, notes[]) · `thoughts[]` · `activity[]`.

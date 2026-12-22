@@ -13,6 +13,8 @@ project itself as the root ("" = top level).
 Project files and resources (F01, …) keep their metadata in the board's `files` list; the bytes and their
 extracted text live in files/<slug>/<sha256 prefix>.<ext> and .text (see files.py).
 
+Items with a `due` day (YYYY-MM-DD) are that day's to-dos on the Calendar tab; otherwise they're ordinary items.
+
 Paper drafts (D01, …) keep their metadata and versions in `drafts`; the synced sources and PDFs live in
 drafts/<slug>/<D id>/ (see drafts.py).
 
@@ -50,7 +52,7 @@ STATUSES = ["todo", "doing", "decide", "blocked", "done", "skip"]
 PRIORITIES = ["P1", "P2", "P3"]
 ITEM_FIELDS = {
     "title", "category", "priority", "kind", "status", "progress", "owner",
-    "location", "anchor", "issue", "fix", "sources", "tex", "tags", "pinned", "parent",
+    "location", "anchor", "issue", "fix", "sources", "tex", "tags", "pinned", "parent", "due",
 }
 EXP_STATUSES = ["planned", "running", "done", "failed", "dropped"]
 OUTCOMES = ["", "worked", "inconclusive", "didnt"]
@@ -181,6 +183,13 @@ def _clean_fields(fields):
         raise ValueError(f"priority must be one of {PRIORITIES}")
     if "progress" in fields:
         fields["progress"] = max(0, min(100, int(fields["progress"])))
+    if "due" in fields:   # the day it's planned for (the Calendar tab); "" = not scheduled
+        fields["due"] = str(fields["due"] or "").strip()
+        if fields["due"]:
+            try:
+                fields["due"] = datetime.strptime(fields["due"], "%Y-%m-%d").date().isoformat()
+            except ValueError:
+                raise ValueError("due must look like 2027-01-31 (or be empty)")
     return fields
 
 

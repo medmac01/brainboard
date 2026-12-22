@@ -25,6 +25,8 @@ Read open thoughts: project-specific rules (e.g. changelog conventions) live on 
   The project's LaTeX papers are drafts (`drafts`, `show D01`, `draft-text D01 FILE`); after editing one in its folder, `draft-sync D01`.
   Show an image file inside any note, result or doc with `![caption](F12)`.
 - New issue? `add "title" --cat "<category>" --priority P1 --issue "…"`.
+- The Calendar tab is the person's day-by-day to-do list: items with a `due` day. `todo` lists today's (plus overdue),
+  `todo-add "…" --day tomorrow` adds one, `done N12` / `undone N12` tick them, `set N12 due=fri` moves one.
 - Running a side experiment (rerun, ablation, tweak)? `exp-add "title" --problem … --setup … --where … --related E05`,
   then `set X01 status=running`, and at the end `set X01 status=done outcome=worked results="…"`.
 - The research map (`map`; nodes are `M01`…: questions, hypotheses, insights, directions, goals, notes) is the project

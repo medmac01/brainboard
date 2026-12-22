@@ -1,6 +1,6 @@
 ---
 name: brainboard
-description: Shared project board between the user and their AI agents (items with priority/status/progress, decisions waiting on the user, a brain-dump of thoughts, a notes thread on every item). Use whenever the user says "check the board", "check the hub", "put it on the board", "what's next", mentions brainboard, or asks you to report progress, raise a question, or log a decision for one of their projects.
+description: Shared project board between the user and their AI agents (items with priority/status/progress, decisions waiting on the user, a brain-dump of thoughts, a notes thread on every item, a calendar of day-by-day to-dos). Use whenever the user says "check the board", "check the hub", "put it on the board", "what's next", "what's on my todo today", "add it to my todos for tomorrow", mentions brainboard, or asks you to report progress, raise a question, or log a decision for one of their projects.
 ---
 
 # brainboard
@@ -49,6 +49,20 @@ bb -p S add "New issue" --cat Inbox --priority P1 --issue "…"
 bb -p S thought "Question for the user: …"
 bb -p S list --status todo,doing --priority P1
 ```
+## Calendar (the user's day-by-day to-dos, per project)
+A to-do is an ordinary item with a `due` day, shown on that day in the Calendar tab, so notes, status, owner and the
+rest work as usual. DAY is YYYY-MM-DD, `today`, `tomorrow`, `+3`, `fri`, …
+```bash
+bb -p S todo                                  # today's to-dos plus the overdue ones (todo fri · todo --week · --json)
+bb -p S todo-add "Email the PC chair" --day tomorrow --priority P1 --issue "…"
+bb -p S note N12 "Sent; waiting for the reply"
+bb -p S done N12 · undone N12                 # mark done / back to todo (several ids at once work too)
+bb -p S set N12 due=mon                       # move it to another day (`due=` takes it off the calendar)
+bb -p S add "…" --due fri                     # any new item can be planned for a day
+```
+Plan days only when the user asks, or when they told you to put something on a given day. Don't reschedule their
+to-dos on your own; if one can't happen that day, say so in a note.
+
 ## Files and resources (per project)
 Each project keeps its files (`F03`): uploads (specs, slides, data notes, code; text is extracted from PDF,
 Word, PowerPoint, notebooks, HTML and anything plain-text), links (the page's or PDF's text is fetched and kept) and
