@@ -2457,7 +2457,17 @@ function renderExpDrawer(x,keepNote){
   autosize($("#dTitle"));
 }
 const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id) || nodes().find(n=>n.id===id) || pfiles().find(f=>f.id===id) || pdrafts().find(d=>d.id===id) || (S.thoughts||[]).find(t=>t.id===id);
-function renderDrawer(id){
+/* redrawing the open panel (a live update, a posted note) keeps your place; new notes scroll into view and glow */
+function keepPlace(key,draw){
+  const D=$("#drawer"), same=D.classList.contains("on")&&D.dataset.key===key, top=D.querySelector(".dbody")?.scrollTop||0, n=D.querySelectorAll(".note").length;
+  draw(); D.dataset.key=key;
+  const b=D.querySelector(".dbody"); if(!same||!b) return;
+  if(!b.scrollTop) b.scrollTop=top;   // unless the panel scrolled itself (a draft jumping to a section)
+  const notes=[...D.querySelectorAll(".note")].slice(n); if(!notes.length) return;
+  notes[0].scrollIntoView({block:"nearest",behavior:still.matches?"auto":"smooth"});
+  notes.forEach(e=>anim(e,{backgroundColor:cssv("--tint")},{duration:1800,easing:"ease-out"})) }
+function renderDrawer(id){ keepPlace("rec:"+id,()=>drawRec(id)) }
+function drawRec(id){
   const D=$("#drawer");
   const keepNote=D.querySelector("#noteInput")?.value||"";
   const nd=nodes().find(n=>n.id===id);
@@ -3409,7 +3419,8 @@ function ideaDrawerClick(e){
     libApi({op:"idea_promote",id:i.id,project:slug,as}).then(st=>{ if(st){ const x=findIdea(i.id).promoted.slice(-1)[0]; toast(`Created ${x.id} in ${slug}`,"check") } }); return }
   if(e.target.closest("[data-idelete]") && confirm(`Delete idea ${i.id} “${i.title}”? This can't be undone.`)){ const id=i.id; closeDrawer(); libApi({op:"idea_delete",id}); }
 }
-function renderLibDrawer(){ if(openKind==="paper") renderPaperDrawer(); else if(openKind==="idea") renderIdeaDrawer(); else if(openKind==="topic") renderTopicDrawer() }
+function renderLibDrawer(){ keepPlace(openKind+":"+openId,drawLib) }
+function drawLib(){ if(openKind==="paper") renderPaperDrawer(); else if(openKind==="idea") renderIdeaDrawer(); else if(openKind==="topic") renderTopicDrawer() }
 function openLibItem(id,push){ if(/^I\d+$/.test(id)) openIdea(id,push); else if(/^C\d+$/.test(id)) showTopic(id); else openPaper(id,push) }
 document.addEventListener("click",e=>{
   const ch=e.target.closest("[data-openpaper]"); if(ch){ e.stopPropagation(); openPaper(ch.dataset.openpaper); return }
