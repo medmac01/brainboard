@@ -16,7 +16,7 @@ HOST=medmac@lab.um6pmisc.me; ASR=0
 for a in "$@"; do case "$a" in --asr) ASR=1 ;; -h|--help) sed -n 2,13p "$0"; exit 0 ;; *) HOST=$a ;; esac; done
 cd "$(dirname "$0")/.."
 
-changed=$(rsync -az --delete --itemize-changes --exclude .git --exclude data/ --exclude __pycache__ ./ "$HOST:apps/brainboard/")
+changed=$(rsync -az --delete --itemize-changes --exclude .git --exclude data/ --exclude __pycache__ --exclude video/ --exclude .DS_Store ./ "$HOST:apps/brainboard/")
 echo "${changed:-(no file changes)}"
 grep -qE ' (asr/|deploy/brainboard-asr\.service)' <<<"$changed" && ASR=1
 
