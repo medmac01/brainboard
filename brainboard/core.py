@@ -1,10 +1,10 @@
 """Shared storage + operations for brainboard.
 
-Boards live under BRAINBOARD_HOME (default ./data), one JSON file per project:
-projects/<slug>.json. Each project file is a complete board (meta, items,
-thoughts, activity). Every writer (web server, CLI, any agent) goes through
-apply_op(), which takes that project's file lock, re-reads the file, applies
-one operation, bumps `rev`, logs activity and writes atomically.
+Everything lives under BRAINBOARD_HOME (default ./data) in a SQLite database, brainboard.db (see db.py): one row
+per project, one per record (items, experiments, nodes, files, drafts, thoughts), one per note, per activity entry.
+load() gives a project as one dict (meta, items, …, activity) and save() writes it back. Every writer (web server,
+CLI, any agent) goes through apply_op(), which takes a write transaction, re-reads the project, applies one
+operation, bumps `rev`, logs activity and commits; the search index (search.py) follows after the commit.
 
 Map nodes (M01, …: questions, hypotheses, insights, directions, goals, notes) live in `nodes`. Every record
 (item, experiment, file, thought, node) may have a `parent`: that tree is the project's research map, with the
@@ -22,12 +22,10 @@ Older single-board installs (BRAINBOARD_DATA=…/board.json) are migrated on
 first start: the board becomes the first project and the old file is renamed
 to board.json.migrated.
 """
-import fcntl
 import hashlib
 import json
 import os
 import re
-import tempfile
 import time
 import uuid
 from contextlib import contextmanager
@@ -91,19 +89,19 @@ def slugify(text):
 
 
 def path(slug):
+    """Checks a slug (projects are rows in the database now; this is where an export puts its JSON)."""
     if not SLUG_RE.match(slug or ""):
         raise ValueError(f"bad project slug: {slug!r}")
     return os.path.join(PROJECTS, slug + ".json")
 
 
 def exists(slug):
-    return os.path.exists(path(slug))
+    path(slug)
+    return db.project_exists(slug)
 
 
 def slugs():
-    if not os.path.isdir(PROJECTS):
-        return []
-    return sorted(f[:-5] for f in os.listdir(PROJECTS) if f.endswith(".json") and SLUG_RE.match(f[:-5]))
+    return db.project_slugs()
 
 
 def empty_board(title="My project", **meta):
@@ -115,7 +113,8 @@ def empty_board(title="My project", **meta):
 
 
 def ensure_home():
-    os.makedirs(PROJECTS, exist_ok=True)
+    os.makedirs(HOME, exist_ok=True)
+    db.conn()   # creates the database, and moves any JSON files into it
     if os.path.isfile(LEGACY) and not slugs():
         _migrate_legacy()
 
@@ -135,33 +134,21 @@ def _migrate_legacy():
 
 @contextmanager
 def locked(slug=None):
-    os.makedirs(PROJECTS, exist_ok=True)
-    with open(os.path.join(PROJECTS, f".{slug or '_index'}.lock"), "w") as fh:
-        fcntl.flock(fh, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(fh, fcntl.LOCK_UN)
+    """A write transaction: what's read inside it can't change under you, and it all commits together."""
+    with db.tx():
+        yield
 
 
 def load(slug):
-    p = path(slug)
-    if not os.path.exists(p):
-        raise KeyError(f"no such project: {slug}")
-    with open(p, encoding="utf-8") as fh:
-        data = json.load(fh)
+    path(slug)
+    data = db.load_project(slug)
     data["meta"]["slug"] = slug
     return data
 
 
 def save(slug, data):
-    os.makedirs(PROJECTS, exist_ok=True)
-    data["meta"].pop("slug", None)
-    fd, tmp = tempfile.mkstemp(dir=PROJECTS, prefix=".tmp.", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=1, ensure_ascii=False)
-        fh.write("\n")
-    os.replace(tmp, path(slug))
+    path(slug)
+    db.save_project(slug, data)
     data["meta"]["slug"] = slug
 
 
@@ -650,13 +637,15 @@ def create_project(fields, who="me", owner=""):
 
 
 def delete_project(slug):
-    """Move a project file to trash/ (recoverable by moving it back)."""
+    """Remove a project; its full JSON goes to trash/ first (recoverable with `cli.py import-project`)."""
     with locked(slug):
-        p = path(slug)
-        if not os.path.exists(p):
-            raise KeyError(f"no such project: {slug}")
+        data = load(slug)
         os.makedirs(TRASH, exist_ok=True)
-        os.replace(p, os.path.join(TRASH, f"{slug}.{datetime.now():%Y%m%d-%H%M%S}.json"))
+        data["meta"].pop("slug", None)
+        dest = os.path.join(TRASH, f"{slug}.{datetime.now():%Y%m%d-%H%M%S}.json")
+        with open(dest, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=1, ensure_ascii=False)
+        db.delete_project(slug)
 
 
 def stats(data):
@@ -700,23 +689,13 @@ def list_projects():
 
 
 def version(slug):
-    """Cheap change token: rev plus mtime, so hand edits to the file also count."""
-    try:
-        rev = load(slug)["meta"].get("rev", 0)
-        return f"{rev}:{os.path.getmtime(path(slug)):.3f}"
-    except (json.JSONDecodeError, OSError, KeyError):
-        return "gone"
+    """Cheap change token: rev plus the row's change counter."""
+    return db.project_version(slug)
 
 
 def index_version():
     """Change token for the whole home (any project created, deleted or edited)."""
-    h = hashlib.sha1()
-    for slug in slugs():
-        try:
-            h.update(f"{slug}:{os.path.getmtime(path(slug)):.3f};".encode())
-        except OSError:
-            pass
-    return h.hexdigest()[:16]
+    return hashlib.sha1(db.projects_version().encode()).hexdigest()[:16]
 
 
 # ---------- the research map (a tree over every record, rooted at the project) ----------
@@ -763,3 +742,6 @@ def map_progress(kids, rid=""):
             vals.append(w)
         stack += kids.get(r["id"], [])
     return round(sum(vals) / len(vals)) if vals else None
+
+
+import db  # noqa: E402  (last: db reads HOME and SLUG_RE from this module)

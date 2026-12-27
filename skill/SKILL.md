@@ -27,6 +27,8 @@ bb -p <slug> context                 # the whole project as Markdown: open thoug
 bb -p <slug> context --brief         # one line per record; --full adds docs, small text files and paper cards
 bb -p <slug> search "what did reviewer 2 ask about the threat model?"   # everything ranked, with cited passages
 ```
+Across every project and the library at once (items, notes, files, drafts, papers with full text, ideas, chats):
+`bb search-all "query" [--kinds note,paper] [--in SLUG|library]`; open a hit with `bb -p SLUG show ID`.
 Start a non-trivial task with `context`; use `search` whenever you need what the project already knows (a decision,
 a result, a draft paragraph, a reviewer comment) before asking the user or guessing.
 

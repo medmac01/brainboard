@@ -62,6 +62,9 @@ API
                                      "fields":{display,admin,disabled}} | {"op":"password","name","password"} |
                                      {"op":"delete","name","transfer":bool}
   POST /api/me                       {"op":"password","current","password"} | {"op":"profile","display"}
+  GET  /api/search?q=…&kinds=note,paper&project=slug|library&limit=30&offset=0   everything ranked (search.py):
+                                     items, notes, files and documents page by page, drafts, papers with full text,
+                                     ideas, topics, chats; only what the account can see · GET /api/search/stats
   GET  /api/notifications?v=…&limit=50   new notes, replies and @mentions for the signed-in person ({"same":true} if v matches)
   POST /api/notifications            {"op":"read","keys":[…]} | {"op":"read_all"} | {"op":"level","level":"all|involved|mentions"}
 Every route only sees the signed-in account's workspace: its projects (plus those it is a member of), and its
@@ -93,6 +96,7 @@ import library  # noqa: E402
 import chat  # noqa: E402
 import accounts  # noqa: E402
 import notify  # noqa: E402
+import search  # noqa: E402
 
 INDEX = os.path.join(core.HERE, "index.html")
 LOGIN = os.path.join(core.HERE, "login.html")
@@ -336,6 +340,10 @@ class Handler(BaseHTTPRequestHandler):
                 rows = [{k: u[k] for k in ("name", "display", "admin")} for u in rows if not u["disabled"]]
             return self._send(200, {"accounts": rows, "me": self.acct["name"], "admin": bool(self.acct.get("admin")),
                                     "auth": bool(PASSWORD or accounts.enabled())})
+        if path == "/api/search":
+            return self._search()
+        if path == "/api/search/stats":
+            return self._send(200, search.stats())
         if path == "/api/notifications":
             q = self._query()
             slugs = sorted(accounts.visible_slugs(self.acct) if accounts.enabled() else core.slugs())
@@ -436,6 +444,31 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": str(e).strip("'\"")})
         except (ValueError, TypeError) as e:
             return self._send(400, {"error": str(e)})
+
+    def _search(self):
+        q = self._query()
+        on = accounts.enabled()
+        slugs, lib_ids, chat_scope = None, None, None
+        if on:
+            slugs = accounts.visible_slugs(self.acct)
+            seen = self._scope()["filter"](library.load())
+            lib_ids = {x["id"] for k in ("papers", "ideas", "topics") for x in seen.get(k, [])}
+            chat_scope = search.CHAT_PREFIX + accounts.workspace(self.acct)
+        kinds = [k for k in q.get("kinds", "").split(",") if k in search.KINDS] or None
+        num = lambda k, d, hi: max(0, min(hi, int(q[k]))) if str(q.get(k, "")).isdigit() else d
+        project = q.get("project") or None
+        if project and project != "library" and slugs is not None and project not in slugs:
+            return self._send(404, {"error": f"no such project: {project}"})
+        r = search.query(q.get("q", ""), slugs, lib_ids, chat_scope, kinds, project, num("limit", 30, 200), num("offset", 0, 5000))
+        heads = core.db.project_heads()
+        for h in r["hits"]:
+            s = h["scope"]
+            p = {"title": "Library", "icon": "📚"} if s == search.LIB else {"title": "Library chat", "icon": "💬"} \
+                if s.startswith(search.CHAT_PREFIX) else heads.get(s, {"title": s, "icon": ""})
+            h["project"], h["icon"] = p["title"], p.get("icon", "")
+            h["slug"] = "library" if s == search.LIB or s.startswith(search.CHAT_PREFIX) else s
+            h["snippet_html"], h["title_html"] = search.to_html(h.pop("snippet")), search.to_html(h.pop("title_hl"))
+        return self._send(200, r)
 
     def _people_post(self, path, body):
         if not self._same_origin():   # also without sign-in: another site must not make the first admin
@@ -786,6 +819,15 @@ def main():
     if a.host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD and not accounts.enabled():
         sys.exit("Refusing to listen on a public interface without BRAINBOARD_PASSWORD or accounts (cli.py account-add).")
     core.ensure_home()
+
+    def index():   # catch the search index up with the data (all of it the first time), without holding up start
+        try:
+            t = time.time()
+            n, gone = search.sync_all()
+            print(f"brainboard: search index ready ({n} updated, {gone} removed, {time.time() - t:.1f}s)", flush=True)
+        except Exception as e:
+            print(f"brainboard: search index sync failed: {e!r}", flush=True)
+    threading.Thread(target=index, daemon=True).start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     url = f"http://{'127.0.0.1' if a.host == '0.0.0.0' else a.host}:{a.port}/"
     auth = "+".join(x for x in ("password" if PASSWORD else "", f"{len(accounts.listing())} accounts" if accounts.enabled() else "") if x)

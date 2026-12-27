@@ -2,7 +2,7 @@
 
 Nothing is written when a note is posted: an account's notifications are worked out from the notes and thoughts in
 the projects it can see (cached per project file), and only what it has read is stored, in
-BRAINBOARD_HOME/notify/<account>.json: {"since": ISO time, "read": [keys], "level": "all" | "involved" | "mentions"}.
+the database (table notify, one row per account): {"since": ISO time, "read": [keys], "level": "all" | "involved" | "mentions"}.
 Everything at or before "since" is read; "read" holds the newer ones opened one by one.
 
 Why a note is shown (its "reason"): it tags you ("mention"), it answers a thread you wrote in ("reply"), it is on
@@ -10,14 +10,10 @@ something you own or made ("yours"), or it is simply new in one of your projects
 those count: all of them, the first three, or only mentions.
 """
 import hashlib
-import json
-import os
-import tempfile
 from datetime import datetime, timedelta, timezone
 
 import core
 
-DIR = os.path.join(core.HOME, "notify")
 LEVELS = ("all", "involved", "mentions")
 DAYS = 30            # how far back notifications go
 KEEP = 200           # at most this many are listed
@@ -38,11 +34,8 @@ def _ts(iso):
 
 
 def _events(slug):
-    """Every note and thought of a project as a flat list (cached until the file changes)."""
-    try:
-        mt = os.path.getmtime(core.path(slug))
-    except OSError:
-        return []
+    """Every note and thought of a project as a flat list (cached until the project changes)."""
+    mt = core.version(slug)
     hit = _CACHE.get(slug)
     if hit and hit[0] == mt:
         return hit[1]
@@ -72,10 +65,7 @@ def _events(slug):
 def _lib_events(scope):
     """Notes on the library's papers, ideas and topics that this account can see (slug "library")."""
     import library
-    try:
-        mt = os.path.getmtime(library.FILE)
-    except OSError:
-        return []
+    mt = library.version()
     hit = _CACHE.get("\0lib")
     if not hit or hit[0] != mt:
         data = library.load()
@@ -124,16 +114,8 @@ def key(e):
 
 # ---------- what has been read ----------
 
-def _file(acct):
-    return os.path.join(DIR, acct["name"].replace("/", "_") + ".json")
-
-
 def state(acct):
-    try:
-        with open(_file(acct), encoding="utf-8") as fh:
-            st = json.load(fh)
-    except (FileNotFoundError, ValueError):
-        st = {}
+    st = core.db.load_notify(acct["name"])
     if not st.get("since"):   # the first look: what is already there counts as read
         st = {"since": _now(), "read": [], "level": st.get("level", "all")}
         _save(acct, st)
@@ -144,33 +126,19 @@ def state(acct):
 
 
 def _save(acct, st):
-    os.makedirs(DIR, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=DIR, prefix=".tmp.", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(st, fh, ensure_ascii=False)
-    os.replace(tmp, _file(acct))
+    core.db.save_notify(acct["name"], st)
 
 
 def _mtime(acct):
-    try:
-        return os.path.getmtime(_file(acct))
-    except OSError:
-        return 0
+    return core.db.kv_get("notify_version:" + acct["name"], "0")
 
 
 def token(acct, slugs):
     """Changes whenever the list or what has been read could have changed."""
     import library
-    try:
-        lm = os.path.getmtime(library.FILE)
-    except OSError:
-        lm = 0
-    h = hashlib.sha1(f"{_mtime(acct)}:{lm}".encode())
+    h = hashlib.sha1(f"{_mtime(acct)}:{library.version()}".encode())
     for s in sorted(slugs):
-        try:
-            h.update(f"{s}:{os.path.getmtime(core.path(s)):.3f};".encode())
-        except OSError:
-            pass
+        h.update(f"{s}:{core.version(s)};".encode())
     return h.hexdigest()[:16]
 
 

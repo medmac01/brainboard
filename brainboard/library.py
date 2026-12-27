@@ -10,7 +10,6 @@ re-reads the file, applies one operation, bumps `rev`, logs activity and writes 
 PDF text comes from poppler's `pdftotext`/`pdfinfo`; metadata from arXiv, Semantic Scholar and
 Crossref (stdlib urllib, no keys needed).
 """
-import fcntl
 import hashlib
 import html
 import json
@@ -64,20 +63,14 @@ def empty():
 
 @contextmanager
 def locked():
-    os.makedirs(LIB, exist_ok=True)
-    with open(os.path.join(LIB, ".lock"), "w") as fh:
-        fcntl.flock(fh, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(fh, fcntl.LOCK_UN)
+    """A write transaction (the library is rows in the database, see db.py)."""
+    with core.db.tx():
+        yield
 
 
 def load():
-    if not os.path.exists(FILE):
-        return empty()
-    with open(FILE, encoding="utf-8") as fh:
-        return json.load(fh)
+    data = core.db.load_library()
+    return empty() if data is None else data
 
 
 # ---------- what the signed-in account sees (set per request by the server; unset = everything, as in the CLI) ----------
@@ -147,19 +140,11 @@ def _guard(kind, op, data):
 
 
 def save(data):
-    os.makedirs(LIB, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=LIB, prefix=".tmp.", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=1, ensure_ascii=False)
-        fh.write("\n")
-    os.replace(tmp, FILE)
+    core.db.save_library(data)
 
 
 def version():
-    try:
-        return f"{load()['meta'].get('rev', 0)}:{os.path.getmtime(FILE):.3f}"
-    except (OSError, ValueError, KeyError):
-        return "0"
+    return core.db.library_version()
 
 
 def pdf_path(pid):

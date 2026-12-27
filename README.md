@@ -22,7 +22,10 @@ installable skill, so the board is the shared interface between you and them.
 
 - **Zero dependencies.** Python 3.9+ standard library and a single HTML file (PDF text extraction uses
   poppler's `pdftotext`/`pdfinfo` if installed: `brew install poppler` / `apt install poppler-utils`).
-- **One JSON file per project.** Writes are atomic and file-locked, and every change is logged.
+- **One database.** Everything is in a single SQLite file (standard library), written in transactions, with
+  every change logged; `export` turns it back into plain JSON whenever you want.
+- **Search everything.** A full-text index over every item, note, file and document page, draft, paper (full text),
+  idea and chat, kept in step with every write.
 - **Live.** Edits from agents show up in the browser within ~2 s.
 
 ## Run locally
@@ -137,7 +140,32 @@ parent, then the config default (`cli.py use SLUG`), then the only active projec
 + `BRAINBOARD_PASSWORD`, or `cli.py config --url …`. See [AGENTS.md](AGENTS.md).
 
 ## Data
-`<home>/projects/<slug>.json` = `meta` (title, description, icon, color, categories, people, sources, archived,
+Everything is in one SQLite database, `<home>/brainboard.db` (WAL mode; see `brainboard/db.py`): a row per project
+(`projects`), per record of every kind (`records`: items, experiments, map nodes, files, drafts, thoughts, and the
+library's papers, ideas and topics), per note (`notes`: the conversations, with their @mentions), per activity entry,
+chat, account and read state, plus the search index (`fts`, SQLite FTS5). The bytes of uploads, PDFs and draft
+snapshots stay as files (below), named by their hash. Writes are transactions, so the server, the CLI and agents
+never overwrite each other. On the server host:
+```bash
+python3 brainboard/cli.py db-info                # what's in it, and in the search index
+python3 brainboard/cli.py backup ~/bb-$(date +%F).db   # a consistent copy while the server runs
+python3 brainboard/cli.py export ~/bb-json       # everything as JSON files again, in the layout described below
+python3 brainboard/cli.py import-project FILE    # bring back a project from an export or from trash/
+python3 brainboard/cli.py reindex [--full]       # the search index (the server keeps it in step by itself)
+```
+Upgrading from the JSON version: on first start the server imports `projects/*.json`, `library/library.json`,
+`library/chats/`, `accounts.json` and `notify/` in one transaction, checks that each reads back identical, and moves
+the originals into `<home>/json-archive-<time>/`; nothing is deleted. A deleted project's JSON goes to `trash/`.
+
+### Search
+`/api/search` (the Search page, ⌘K, `bb search-all`) ranks everything you can see: items, experiments, map nodes,
+thoughts, every note, the text of files and documents page by page, draft sources, every paper with its full text,
+ideas, topics and library chats. All the words must appear (the last one may be a prefix while you type; if nothing
+has them all, any word counts), `"quoted words"` are a phrase, the title counts more than the body. Every write
+re-indexes what it changed; the server checks the whole index when it starts.
+
+The JSON layout (what `export` writes, and what each record holds):
+`projects/<slug>.json` = `meta` (title, description, icon, color, categories, people, sources, archived,
 rev) · `items[]` (id, title, category, priority P1–P3, status todo/doing/decide/blocked/done/skip, progress,
 owner, location, anchor, issue, fix, sources, tags, due (YYYY-MM-DD: the day it's on the Calendar tab), notes[]) · `experiments[]` (id X…, title, status
 planned/running/done/failed/dropped, outcome worked/inconclusive/didnt, owner, problem, setup, location,
@@ -152,7 +180,7 @@ are the project's LaTeX papers. `draft-sync` sends a snapshot from the computer 
 `\input`s, its `.bib` files and the built PDF, kept in `<home>/drafts/<slug>/<D id>/` (the last 40 versions). Which folder a draft
 syncs from is stored only on that computer (`~/.config/brainboard/drafts.json`), so editing the board can't redirect a sync.
 
-`<home>/library/library.json` = `papers[]` (id P…, title, short, authors, year, venue, doi, arxiv, url, abstract,
+`library/library.json` = `papers[]` (id P…, title, short, authors, year, venue, doi, arxiv, url, abstract,
 bibkey, tags, projects, reading to-read/skimmed/read/key, summary, card{tldr, problem, approach, contributions,
 evaluation, limitations, gaps, questions, datasets[], metrics[]}, topics (first = main), notes[], pdf, pages) · `activity[]`; the PDFs
 and their extracted text sit next to it in `pdf/` and `text/`. `ideas[]` (id I…, title, pitch, questions, builds_on paper ids,
@@ -163,4 +191,5 @@ HTTP API: `GET /api/library`, `POST /api/library/op|upload|import|bib|refresh`, 
 `GET /api/library/grep|bib`, `GET /api/library/context/<C id>`, `GET /api/library/find?q=…[&format=md]`; `GET|POST /api/chats`, `GET|POST /api/chats/<K id>`, `POST /api/chats/<K id>/send` (SSE); `GET /api/projects`, `POST /api/projects` (`create`/`delete`), `GET /api/p/<slug>/state|version`,
 `POST /api/p/<slug>/op`, `POST /api/p/<slug>/upload|link|doc|refetch`, `GET /api/p/<slug>/files/<F id>[/text]`,
 `POST /api/p/<slug>/draft`, `GET /api/p/<slug>/drafts/<D id>[/pdf|source|text|diff]`,
-`GET /api/p/<slug>/search?q=…[&format=md]`, `GET /api/p/<slug>/context?level=brief|normal|full`.
+`GET /api/p/<slug>/search?q=…[&format=md]`, `GET /api/p/<slug>/context?level=brief|normal|full`,
+`GET /api/search?q=…&kinds=…&project=…` (the whole board), `GET /api/search/stats`.

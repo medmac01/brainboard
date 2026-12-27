@@ -10,6 +10,7 @@ python3 brainboard/cli.py projects            # pick the project; * marks the cu
 python3 brainboard/cli.py -p SLUG context     # the whole project as Markdown (files, papers, ideas included)
 python3 brainboard/cli.py -p SLUG inbox       # notes by others after your last note, per item + open thoughts
 python3 brainboard/cli.py mentions            # notes in any project that tag @you (your --who) and wait for an answer
+python3 brainboard/cli.py search-all "query"  # the whole board: items, notes, files, drafts, papers, ideas, chats
 python3 brainboard/cli.py -p SLUG next        # needs-decision, then doing, then highest-priority todo
 python3 brainboard/cli.py -p SLUG show E01    # full item incl. notes thread
 ```
@@ -37,4 +38,5 @@ Read open thoughts: project-specific rules (e.g. changelog conventions) live on 
   found (`node-add "…" --kind insight --parent X01`) and what that opens up (`--kind direction`).
 
 Statuses: `todo doing decide blocked done skip` · Priorities: `P1 P2 P3`.
-Prefer the CLI to editing the JSON by hand: it locks the file, logs activity and bumps `rev`.
+Use the CLI: everything lives in a SQLite database (`<home>/brainboard.db`); the CLI writes in transactions, logs
+activity, bumps `rev` and keeps the search index in step. `export DIR` gives you JSON if you need it.

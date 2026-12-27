@@ -22,6 +22,11 @@ Examples
   python3 brainboard/cli.py -p thesis summary
   python3 brainboard/cli.py inbox                    # notes and thoughts waiting for *you* (per item), @mentions included
   python3 brainboard/cli.py mentions                 # every project: notes that tag @you (your --who) not answered yet
+  python3 brainboard/cli.py search-all "provenance graph"   # the whole board: items, notes, files, drafts, papers, chats
+                                                     # (--kinds note,paper  --in SLUG|library  -k 30  --json)
+
+Storage: everything is in BRAINBOARD_HOME/brainboard.db (SQLite); uploads, PDFs and draft snapshots stay as files.
+On the server host: db-info · reindex [--full] · backup FILE · export DIR (all as JSON) · import-project FILE
   python3 brainboard/cli.py note E03 "@codex can you review the diff?"   # tag a person or agent by handle
   python3 brainboard/cli.py next                     # what to work on
   python3 brainboard/cli.py list --status todo,doing --priority P1
@@ -86,6 +91,9 @@ import argparse
 import base64
 import datetime as dt
 import getpass
+import html
+import re
+import time
 import json
 import os
 import sys
@@ -766,6 +774,91 @@ def cmd_mentions(a):
         print(f"nobody is waiting on @{me}")
 
 
+def cmd_search_all(a):
+    """The whole board's search index: every project, note, file, draft, paper, idea, topic and chat you can see."""
+    q = {"q": a.query, "limit": a.k}
+    if a.kinds:
+        q["kinds"] = a.kinds
+    if a.project_only:
+        q["project"] = a.project_only
+    if URL:
+        r = _http("/api/search?" + urllib.parse.urlencode(q))
+        hits = r["hits"]
+        for h in hits:
+            h["snippet"] = re.sub(r"</?mark>", lambda m: "]" if m.group(0)[1] == "/" else "[", html.unescape(h["snippet_html"]))
+    else:
+        import search
+        r = search.query(a.query, kinds=a.kinds.split(",") if a.kinds else None, project=a.project_only, limit=a.k)
+        hits = r["hits"]
+        for h in hits:
+            h["snippet"] = search.to_text(h["snippet"])
+            h["slug"] = "library" if h["scope"].startswith("@") else h["scope"]
+    if a.json:
+        return print(json.dumps(hits, indent=1, ensure_ascii=False))
+    if not hits:
+        return print(f"nothing matches {a.query!r}")
+    for h in hits:
+        where = {"note": f"note #{int(h['sub']) + 1}" if h["sub"].isdigit() else "note", "chat": "chat message"}.get(h["kind"], h["sub"])
+        who = f" {h['who']}" if h["kind"] in ("note", "chat") and h.get("who") else ""
+        more = f" (+{h['more']} more)" if h.get("more") else ""
+        print(f"{h['slug']:<22} {h['id']:<5} {h['kind']:<10} {where or '':<16}{who} {h['title'][:60]}{more}")
+        print(wrap(re.sub(r"\s+", " ", h["snippet"]).strip()))
+    print(f"\n{r['total']} result(s); open one with  bb -p SLUG show ID  (library: bb show P12)")
+
+
+def cmd_reindex(a):
+    import search
+    if URL:
+        raise ValueError("reindex runs on the server host (without BRAINBOARD_URL); the server also keeps the index in step itself")
+    t = time.time()
+    n, gone = (search.rebuild if a.full else search.sync_all)(print)
+    print(f"index: {n} unit(s) updated, {gone} removed in {time.time() - t:.1f}s; {search.stats()['docs']} passages indexed")
+
+
+def _local_db(what):
+    if URL:
+        raise ValueError(f"{what} runs on the server host, against its data directory (without BRAINBOARD_URL)")
+    core.ensure_home()
+    return core.db
+
+
+def cmd_export(a):
+    n = _local_db("export").export(a.dir)
+    print(f"exported {n} project(s), the library, chats and accounts as JSON into {a.dir}")
+
+
+def cmd_backup(a):
+    _local_db("backup").backup(a.file)
+    print(f"backed up the database to {a.file} ({os.path.getsize(a.file) >> 10} KiB)")
+
+
+def cmd_db_info(a):
+    d = _local_db("db-info")
+    import search
+    c = d.conn()
+    count = lambda t: c.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+    print(f"database   {d.FILE} ({os.path.getsize(d.FILE) >> 10} KiB)")
+    print(f"migrated   {d.kv_get('migrated')}")
+    print(f"projects {count('projects')} · records {count('records')} · notes {count('notes')} · activity {count('activity')} · "
+          f"chats {count('chats')} · accounts {count('accounts')}")
+    st = search.stats()
+    print(f"search     {st['docs']} passages in {st['units']} units: " + ", ".join(f"{k} {v}" for k, v in sorted(st["by_kind"].items())))
+
+
+def cmd_import_project(a):
+    """A project from a JSON file (an export, or one from trash/), under its own slug or --slug."""
+    with open(a.file, encoding="utf-8") as fh:
+        data = json.load(fh)
+    slug = a.slug or os.path.basename(a.file).split(".")[0]
+    _local_db("import-project")
+    if core.exists(slug):
+        raise ValueError(f"project {slug!r} already exists; pass --slug NEW")
+    data["meta"].pop("slug", None)
+    core.save(slug, data)
+    print(f"imported {slug}: {len(data.get('items', []))} items, "
+          f"{sum(len(r.get('notes') or []) for k in core.db.PROJECT_COLLS for r in data.get(k) or [])} notes")
+
+
 def cmd_exp(a, data):
     exps = data.get("experiments", [])
     if a.status:
@@ -1443,7 +1536,8 @@ def lib_route(a):
 GLOBAL_CMDS = {"projects", "project_add", "use", "config", "papers", "paper_add", "paper_set", "paper_card",
                "paper_text", "paper_refresh", "paper_pdf", "paper_attach", "paper_delete", "grep", "bib",
                "ideas", "idea_add", "idea_promote", "topics", "topic_add", "topic_papers", "topic_context",
-               "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete", "account_set", "mentions"}
+               "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete", "account_set", "mentions",
+               "search_all", "reindex", "export", "backup", "db_info", "import_project"}
 
 
 # ---------- accounts (local only: they are managed on the server host) ----------
@@ -1544,6 +1638,19 @@ def main():
     p.add_argument("name"); p.add_argument("pairs", nargs="+", metavar="field=value")
     p = sub.add_parser("account-delete", help="remove an account; its projects and papers stay on disk unless --transfer")
     p.add_argument("name"); p.add_argument("--transfer", action="store_true", help="hand its projects and papers to the admin workspace")
+    p = sub.add_parser("search-all", help="search the whole board: items, notes, files, drafts, papers, ideas, topics, chats")
+    p.add_argument("query"); p.add_argument("-k", type=int, default=15, help="how many results (default %(default)s)")
+    p.add_argument("--kinds", help="only these, comma-separated: " + ",".join(("item", "experiment", "node", "thought", "file", "draft", "note", "paper", "idea", "topic", "chat")))
+    p.add_argument("--in", dest="project_only", metavar="SLUG", help="only this project (or 'library')")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("reindex", help="bring the search index up to date (server host; --full rebuilds it)")
+    p.add_argument("--full", action="store_true")
+    p = sub.add_parser("export", help="write every project, the library, chats and accounts out as JSON (server host)")
+    p.add_argument("dir")
+    p = sub.add_parser("backup", help="a consistent copy of the database file (server host)"); p.add_argument("file")
+    p = sub.add_parser("db-info", help="what's in the database and the search index (server host)")
+    p = sub.add_parser("import-project", help="add a project from a JSON file (an export, or trash/) (server host)")
+    p.add_argument("file"); p.add_argument("--slug")
     p = sub.add_parser("mentions", help="notes and thoughts in every project that tag @you and wait for an answer")
     p.add_argument("--days", type=int, default=30, help="how far back (default %(default)s)")
     p.add_argument("--archived", action="store_true", help="include archived projects")

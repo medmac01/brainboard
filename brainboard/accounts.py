@@ -1,6 +1,6 @@
 """Accounts: who is signed in, and what they may see.
 
-Lives in BRAINBOARD_HOME/accounts.json (chmod 600): {"users": [{"name", "pw", "admin", "created"}]}.
+Lives in the database (db.py, table accounts): {"users": [{"name", "pw", "admin", "display", "disabled", "created"}]}.
 Passwords are stored as PBKDF2-SHA256 hashes. Manage them on the server host with the CLI (local mode):
     python3 brainboard/cli.py account-add alice            # asks for the password
     python3 brainboard/cli.py account-add medmac --admin   # an admin shares the original workspace
@@ -30,21 +30,11 @@ ADMIN = {"name": "me", "admin": True}   # the legacy password, or no auth at all
 
 
 def load():
-    try:
-        with open(FILE, encoding="utf-8") as fh:
-            return json.load(fh)
-    except FileNotFoundError:
-        return {"users": []}
+    return core.db.load_accounts()
 
 
 def save(data):
-    os.makedirs(core.HOME, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=core.HOME, prefix=".tmp.", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=1, ensure_ascii=False)
-        fh.write("\n")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, FILE)
+    core.db.save_accounts(data)
 
 
 def enabled():
@@ -76,11 +66,8 @@ def find(name):
 _OK = {}   # (name, sha256 of password, accounts.json mtime) -> account; PBKDF2 is slow and the UI polls
 
 
-def _mtime():
-    try:
-        return os.path.getmtime(FILE)
-    except OSError:
-        return 0
+def _mtime():   # changes whenever an account changes (the auth cache key)
+    return core.db.kv_get("accounts_version", "0")
 
 
 def authenticate(name, pw, legacy=""):
@@ -256,7 +243,7 @@ def forget(name, transfer=False):
         import library
         import chat
         with library.locked():
-            lib = library.load() if os.path.exists(library.FILE) else {}
+            lib = core.db.load_library() or {}
             for coll in ("papers", "ideas", "topics"):
                 for r in lib.get(coll, []):
                     if r.get("owner") == name:

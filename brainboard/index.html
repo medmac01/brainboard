@@ -655,6 +655,23 @@ body.voice .mic{display:inline-flex}
 .mpop .k{margin-left:auto;font-size:11px;color:var(--ink3)}
 .mpop .hd{font-size:11px;color:var(--ink3);padding:3px 8px 4px}
 .note.focus{box-shadow:0 0 0 2px var(--accent)}
+/* search page */
+.searchbox.big .search{height:52px;font-size:16.5px;border-radius:14px}
+.srlist{padding:4px}
+.srhit{display:flex;gap:12px;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:12px;border-radius:12px}
+.srhit:hover{background:var(--panel2)}
+.srhit+.srhit{border-top:1px solid var(--line)}
+.sicon.sm{width:34px;height:34px;border-radius:10px}
+.srb{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.srt{font-weight:600;font-size:14.5px}
+.srm{font-size:12.5px;color:var(--ink3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.srm b{color:var(--ink2);font-weight:600}
+.srs{font-size:13.5px;color:var(--ink2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.srt mark,.srs mark,#findList mark{background:color-mix(in srgb,var(--p2) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+#findList .fth{font-size:11.5px;color:var(--ink3);padding:10px 10px 4px;text-transform:uppercase;letter-spacing:.04em}
+#findList button.ft{align-items:flex-start;padding:8px 10px}
+#findList button.ft .t{white-space:normal}
+#findList button.ft .t small{display:block;color:var(--ink3);font-size:12.5px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* accounts page */
 .acctview{max-width:900px}
 .utable{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -1020,6 +1037,7 @@ dialog[open]::backdrop{animation:fadein .2s}
   <div class="navlabel">Workspace</div>
   <a class="navi" href="#/" data-nav="home"><svg class="ic"><use href="#i-grid"/></svg>Overview</a>
   <a class="navi" href="#/library" data-nav="library" id="libBtn"><svg class="ic"><use href="#i-book"/></svg>Library <span class="n" id="nLib" hidden></span></a>
+  <a class="navi" href="#/search" data-nav="search"><svg class="ic"><use href="#i-search"/></svg>Search</a>
   <a class="navi" href="#/accounts" data-nav="accounts"><svg class="ic"><use href="#i-users"/></svg><span id="acctNavT">Account</span></a>
   <div class="navlabel" id="projLabel">Projects</div>
   <div class="sideprojs" id="sideProjs"></div>
@@ -1111,6 +1129,12 @@ dialog[open]::backdrop{animation:fadein .2s}
     </div>
   </section>
 
+  <!-- SEARCH -->
+  <section class="view" id="view-search">
+    <div class="phead"><div class="grow"><h1>Search</h1><p class="desc">Everything on the board, ranked: items, conversations, files and documents, drafts, papers, ideas and chats</p></div></div>
+    <div id="srchBar"></div><div id="srchHits" style="margin-top:18px"></div>
+  </section>
+
   <!-- ACCOUNTS -->
   <section class="view settings acctview" id="view-accounts">
     <div class="phead"><div class="grow"><h1 id="acctH">Account</h1><p class="desc" id="acctSub"></p></div></div>
@@ -1121,7 +1145,7 @@ dialog[open]::backdrop{animation:fadein .2s}
   <section class="view help" id="view-help">
     <div class="card">
       <h2><svg class="ic sm"><use href="#i-help"/></svg>How this works</h2>
-      <p>brainboard holds your <b>projects</b>. Each project has its own items, decisions, thoughts and activity, stored as one JSON file on the server. This page, Claude, Codex and any other agent read and write the same files, so the board is the shared interface between you and them. Changes from anyone show up here within ~2 seconds.</p>
+      <p>brainboard holds your <b>projects</b>. Each project has its own items, decisions, thoughts and activity, stored in a database on the server. This page, Claude, Codex and any other agent read and write the same data, so the board is the shared interface between you and them. Changes from anyone show up here within ~2 seconds.</p>
       <p><b>Statuses.</b> <span class="chip st"><svg class="ic"><use href="#i-todo"/></svg>To do</span> → <span class="chip st"><svg class="ic"><use href="#i-doing"/></svg>Doing</span> → <span class="chip st"><svg class="ic"><use href="#i-done"/></svg>Done</span>. Use <span class="chip st"><svg class="ic"><use href="#i-decide"/></svg>Needs decision</span> when something is waiting on <i>you</i> to choose, <span class="chip st"><svg class="ic"><use href="#i-blocked"/></svg>Blocked</span> when it's waiting on something else, and <span class="chip st"><svg class="ic"><use href="#i-skip"/></svg>Won't fix</span> to drop it (dropped items don't count against your %).</p>
       <p><b>Experiments.</b> Each project also has an Experiments tab for side runs (reruns, ablations, quick adjustments): the question, the setup, where it runs, the results and an outcome (<span class="chip out" style="color:var(--done)">Worked</span> <span class="chip out" style="color:var(--p2)">Inconclusive</span> <span class="chip out" style="color:var(--p1)">Didn't work</span>). Link an experiment to the items it informs, and it shows up on those items too. Experiments don't count toward the % ring.</p>
       <p><b>Map.</b> Each project's Map tab is a mind map of the research: the questions and goals at the top, the hypotheses, experiments and tasks that pursue them, what they found (<i>insights</i>) and what that opens up (<i>directions</i>). The strip above it counts what's open (questions, running experiments, open directions; click one to highlight them), and every branch shows how much of the work under it is done. Hover a card and press <b>+</b> to add below it (Tab cycles the kind; Enter adds and keeps the box open for the next one); drag a card onto another to move it there; click to open it. Every experiment is on the map, the unplaced ones in an <i>Unsorted</i> group; tasks, files and thoughts join when you place them (“On the map” in their panel). Scroll to pan, pinch or ⌘-scroll to zoom, <b>f</b> fits everything. Agents work on it with <code>bb map</code> and <code>bb node-add</code>.</p>
@@ -1135,6 +1159,7 @@ dialog[open]::backdrop{animation:fadein .2s}
       <p class="voice-only"><b>Voice input.</b> The <svg class="ic sm"><use href="#i-mic"/></svg> button next to a text box records you, and the transcript is added to that box. Click it again to stop, or press <kbd>Esc</kbd> to discard. Live recording needs the HTTPS address. Over plain HTTP the button lets you pick an audio file instead.</p>
       <p><b>The % ring</b> is priority-weighted: a P1 item counts 3×, P2 2×, P3 1×. Partial progress counts too, so move the slider as you go.</p>
       <p><b>Talking to agents.</b> Leave a note on an item (“Claude: draft the fix for this”) or drop a thought, then tell the agent “check the board”. It answers in the same note thread.</p>
+      <p><b>Search.</b> <b>Search</b> in the sidebar (or <kbd>⌘</kbd><kbd>K</kbd>, which shows text matches under the titles) looks through everything on the board at once: items and experiments, the map, thoughts, every note in every conversation, the text of files and documents page by page, paper drafts, every paper's full text, ideas, topics and chats. Filter by kind or project; click a result to open it at that note or passage. All the words must appear; “quoted words” are a phrase. Agents use <code>bb search-all</code>.</p>
       <p><b>Tagging.</b> Type <b>@</b> in a note or thought to tag a person or an agent by handle (<code>@claude</code>, <code>@codex</code>, an account name, or <code>@everyone</code>). Agents find what tags them with <code>bb inbox</code> and, across every project, <code>bb mentions</code>; people get a notification. A project's handles are its People &amp; agents (Settings) plus the accounts it's shared with.</p>
       <p><b>Notifications.</b> The <svg class="ic sm"><use href="#i-bell"/></svg> bell counts new notes and replies in your projects, and @mentions of you. Click one to open the item at that note. In the bell's menu choose what counts (all activity, only replies and mentions, or only mentions), and turn on desktop alerts to hear about them while the page is in the background.</p>
       <p><b>Accounts.</b> With accounts, everyone signs in with their own name and gets their own workspace; share a project from its Settings. Admins add, disable and remove accounts and reset passwords on the <a href="#/accounts">Accounts</a> page; everyone changes their own name and password there.</p>
@@ -1501,6 +1526,7 @@ function parseHash(){
   if(!parts.length) return {view:"home"};
   if(parts[0]==="help") return {view:"help"};
   if(parts[0]==="accounts") return {view:"accounts"};
+  if(parts[0]==="search") return {view:"search",q:parts.slice(1).join("/")};
   if(parts[0]==="library") return {view:"library",tab:["ideas","topics","chat"].includes(parts[1])?parts[1]:null,item:/^[PICK]\d+$/.test(parts[1]||"")?parts[1]:null};
   const isItem=s=>/^[A-Z]+\d+$/.test(s||"");
   const tab=TABS.includes(parts[1])?parts[1]:null;
@@ -1520,6 +1546,7 @@ async function route_(n){
     document.body.classList.remove("in-project");
     await refresh(); if(n!==routeN) return;   // the old page stays up until the new one has its data
     showView(r.view); window.scrollTo({top:0});
+    if(r.view==="search") showSearch(r.q||"");
     if(r.view==="library"){
       if(r.item&&r.item[0]==="C") ui.lib.topic=r.item;
       if(r.item&&r.item[0]==="K") openChat(r.item,false);
@@ -1631,6 +1658,7 @@ function renderAll(){
   else if(view==="library"){ renderLibrary(); if(openId&&openKind!=="rec") renderLibDrawer(); }
   else if(view==="help") { $("#helpUrl").textContent=location.origin; document.title="How this works · brainboard"; }
   else if(view==="accounts") renderAccounts();
+  else if(view==="search") renderSearch();
   else if(S) render();
   $("#nLib").hidden=!papers().length; $("#nLib").textContent=papers().length;
 }
@@ -1640,7 +1668,7 @@ function renderShell(){
   $("#projLabel").textContent=view==="project"?"Project":"Projects";
   if(view!=="project") $("#sideProjs").innerHTML=P.filter(p=>!p.archived).map(p=>`<a class="navi" href="#/${encodeURIComponent(p.slug)}">${ptile(p,"sm")}<span class="t">${esc(p.title)}</span>${p.decide.length?`<span class="n" title="${p.decide.length} to decide">${p.decide.length}</span>`:""}</a>`).join("")||`<button class="navi" data-newproj>${ic("plus")}New project</button>`;
   const sep=ic("right","sm"), tab=view==="project"&&document.querySelector(`#nav [data-tab="${curTab()}"]`);
-  $("#crumbs").innerHTML=view==="project"&&S?`<a href="#/">Projects</a>${sep}<a href="#/${encodeURIComponent(cur)}/focus">${esc(S.meta.title)}</a>${sep}<b>${tab?esc(tab.firstElementChild.nextSibling.textContent.trim()):""}</b>`:`<b>${{home:"Overview",library:"Library",help:"How this works",accounts:"Accounts"}[view]||""}</b>`;
+  $("#crumbs").innerHTML=view==="project"&&S?`<a href="#/">Projects</a>${sep}<a href="#/${encodeURIComponent(cur)}/focus">${esc(S.meta.title)}</a>${sep}<b>${tab?esc(tab.firstElementChild.nextSibling.textContent.trim()):""}</b>`:`<b>${{home:"Overview",library:"Library",help:"How this works",accounts:"Accounts",search:"Search"}[view]||""}</b>`;
   const a=newAction(), b=$("#newBtn"); b.style.display=a?"":"none"; if(a){ b.querySelector("span").textContent=a[0]; b.setAttribute("aria-label",a[0]); b.title=a[0] }
 }
 /* the button at the top right adds whatever this page is about */
@@ -1681,14 +1709,19 @@ function findRows(q){
   const rank=r=>r.k.toLowerCase()===ws[0]?0:r.hay.startsWith(ws[0])||r.t.toLowerCase().startsWith(ws[0])?1:2;
   return out.filter(r=>ws.every(w=>r.hay.includes(w))).sort((a,b)=>rank(a)-rank(b)).slice(0,40) }
 let findHits=[];
-function renderQuick(){ findHits=findRows($("#findIn").value); findSel=Math.max(0,Math.min(findSel,findHits.length-1));
-  $("#findList").innerHTML=findHits.map((r,i)=>`<button data-fi="${i}" class="${i===findSel?"on":""}" tabindex="-1">${ic(r.i)}<span class="t">${esc(r.t)}</span><span class="k">${esc(r.k)}</span></button>`).join("")||`<div class="empty"><span>Nothing matches. Titles and ids are searched here; use a page's own search box to look inside text.</span></div>`;
+function renderQuick(){ const q=$("#findIn").value.trim(); findHits=findRows(q).slice(0,q?8:60); const nt=findHits.length;
+  if(q.length>=2&&ftQ===q) ftHits.forEach(h=>findHits.push({i:SK[h.kind][0],t:h.title_html||esc(h.id),k:`${h.id} · ${h.project}`,sn:h.snippet_html,go:()=>openHit(h),ft:1}));
+  if(q.length>=2) findHits.push({i:"search",t:`Search everything for “${esc(q)}”`,k:"Enter ↵",go:()=>go("#/search/"+encodeURIComponent(q)),all:1});
+  findSel=Math.max(0,Math.min(findSel,findHits.length-1));
+  $("#findList").innerHTML=findHits.map((r,i)=>(i===nt&&r.ft?`<div class="fth">In the text</div>`:"")+(r.ft?`<button data-fi="${i}" class="ft ${i===findSel?"on":""}" tabindex="-1">${ic(r.i)}<span class="t">${r.t}<small>${r.sn}</small></span><span class="k">${esc(r.k)}</span></button>`
+      :r.all?`<button data-fi="${i}" class="${i===findSel?"on":""}" tabindex="-1">${ic(r.i)}<span class="t">${r.t}</span><span class="k">${esc(r.k)}</span></button>`
+      :`<button data-fi="${i}" class="${i===findSel?"on":""}" tabindex="-1">${ic(r.i)}<span class="t">${esc(r.t)}</span><span class="k">${esc(r.k)}</span></button>`)).join("")||`<div class="empty"><span>Find a page, project, record or paper by title or id. Type two letters or more to look inside the text too.</span></div>`;
   $("#findList .on")?.scrollIntoView({block:"nearest"}) }
 function openFind(){ if(document.querySelector("dialog[open]")) return; closeSide(); findSel=0; $("#findIn").value=""; $("#findIn").placeholder=view==="project"?"Find an item, experiment, file, paper, project…":"Find a project, paper or idea…"; renderQuick(); $("#find").showModal(); $("#findIn").focus();
   const again=()=>{ if($("#find").open) renderQuick() }; if(!P.length) loadProjects().then(again,()=>{}); if(!LB) loadLib().then(again,()=>{}) }
 function pickFind(i){ const r=findHits[i]; if(!r) return; $("#find").close(); r.go() }
 $("#findBtn").onclick=openFind;
-$("#findIn").addEventListener("input",()=>{ findSel=0; renderQuick() });
+$("#findIn").addEventListener("input",()=>{ findSel=0; renderQuick(); quickText($("#findIn").value) });
 $("#findIn").addEventListener("keydown",e=>{ if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); findSel+=e.key==="ArrowDown"?1:-1; renderQuick() } else if(e.key==="Enter"){ e.preventDefault(); pickFind(findSel) } });
 $("#find").addEventListener("click",e=>{ if(e.target===$("#find")) return $("#find").close(); const b=e.target.closest("[data-fi]"); if(b) pickFind(+b.dataset.fi) });
 document.addEventListener("keydown",e=>{ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); $("#find").open?$("#find").close():openFind() } });
@@ -2546,10 +2579,13 @@ function keepPlace(key,draw){
   draw(); D.dataset.key=key;
   const b=D.querySelector(".dbody"); if(!b) return;
   if(openKind==="rec"&&cur) markSeen(cur,openId);
-  if(focusNote&&focusNote.key===key){ const at=focusNote.at; focusNote=null;
-    const el=[...D.querySelectorAll(".note")].find(e=>e.dataset.at===at);
-    if(el){ requestAnimationFrame(()=>{ el.scrollIntoView({block:"center",behavior:"auto"}); el.classList.add("focus"); setTimeout(()=>el.classList.remove("focus"),2400);
-      anim(el,{backgroundColor:cssv("--tint")},{duration:2000,easing:"ease-out"}) }); return } }
+  if(focusNote&&focusNote.until&&Date.now()>focusNote.until) focusNote=null;
+  if(focusNote&&focusNote.key===key){   // kept for a moment: the panel may be redrawn right after it opens
+    const f=focusNote, el=[...D.querySelectorAll(".note")].find(e=>e.dataset.at===f.at);
+    if(el){ el.classList.add("focus"); setTimeout(()=>el.classList.remove("focus"),f.until?Math.max(0,f.until-Date.now()):2400);
+      if(!f.until){ f.until=Date.now()+2400; requestAnimationFrame(()=>{ el.scrollIntoView({block:"center",behavior:"auto"}); anim(el,{backgroundColor:cssv("--tint")},{duration:2000,easing:"ease-out"}) }) }
+      else if(same) b.scrollTop=top;
+      return } }
   if(!same) return;
   if(!b.scrollTop) b.scrollTop=top;   // unless the panel scrolled itself (a draft jumping to a section)
   const notes=[...D.querySelectorAll(".note")].slice(n); if(!notes.length) return;
@@ -3992,6 +4028,70 @@ $("#acctBody").addEventListener("click",async e=>{
   if(ok){ refreshPeople(); renderAccounts() }
 });
 function refreshPeople(){ fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(c=>{ ACCT.people=c.people||[]; ACCT.accounts=c.accounts||[]; $("#acctNavT").textContent=ACCT.admin&&ACCT.accounts.length?"Accounts":"Account" }).catch(()=>{}) }
+
+/* ---------- search everything: the full-text index (/api/search) ---------- */
+const SK={item:["todo","Item"],experiment:["flask","Experiment"],node:["map","Map node"],thought:["bulb","Thought"],file:["file","File"],draft:["note","Draft"],
+  note:["msg","Note"],paper:["book","Paper"],idea:["bulb","Idea"],topic:["compass","Topic"],chat:["msg","Chat"]};
+const SGROUPS=[["","All"],["note,chat","Conversations"],["item,experiment,node,thought","Items & tasks"],["file,draft","Files & docs"],["paper","Papers"],["idea,topic","Ideas & topics"]];
+let SR={q:"",kinds:"",project:"",hits:[],total:0,busy:false,stats:null}, ftHits=[], ftQ="", ftT=0;
+function hitWhere(h){
+  if(h.kind==="note") return h.who?`${esc(whoName(h.who))}'s note`:"note";
+  if(h.kind==="chat") return h.who==="user"?"your question":"answer";
+  return esc(h.sub||"") }
+function openHit(h){
+  if(h.slug==="library"){
+    if(h.kind==="chat"){ go("#/library/"+h.id); return }
+    if(h.kind==="note") focusNote={key:({P:"paper",I:"idea",C:"topic"}[h.id[0]])+":"+h.id, at:h.at};
+    go("#/library/"+h.id); return }
+  if(h.kind==="note") focusNote={key:"rec:"+h.id, at:h.at};
+  const tab=h.id[0]==="T"?"thoughts":(ui.tab[h.slug]&&!["settings","activity"].includes(ui.tab[h.slug])?ui.tab[h.slug]:"focus");
+  if(cur===h.slug&&view==="project"&&openId===h.id&&findRec(h.id)){ renderDrawer(h.id); return }
+  go(`#/${encodeURIComponent(h.slug)}/${tab}/${h.id}`) }
+/* in ⌘K: what's inside the text, below the title matches */
+function quickText(q){
+  clearTimeout(ftT); q=q.trim();
+  if(q.length<2){ ftHits=[]; ftQ=""; return }
+  if(q===ftQ) return;
+  ftT=setTimeout(async()=>{ try{ const j=await http(`/api/search?limit=6&q=${encodeURIComponent(q)}`); if($("#findIn").value.trim()!==q) return; ftQ=q; ftHits=j.hits; renderQuick() }catch(e){} },160) }
+function renderSearch(){
+  document.title=(SR.q?SR.q+" · ":"")+"Search · brainboard";
+  const projs=P.filter(p=>!p.archived);
+  $("#srchBar").innerHTML=`<div class="searchbox big">${ic("search")}<input class="search" id="srchIn" placeholder="Search every item, note, file, draft, paper, idea and chat…" value="${esc(SR.q)}" autocomplete="off" spellcheck="false"></div>
+    <div class="filters" style="margin-top:12px"><div class="seg" id="srchKinds">${SGROUPS.map(([k,l])=>`<button data-k="${k}" class="${SR.kinds===k?"on":""}">${l}</button>`).join("")}</div>
+      <select class="sel" id="srchProj"><option value="">Everywhere</option>${projs.map(p=>`<option value="${esc(p.slug)}" ${SR.project===p.slug?"selected":""}>${esc(p.icon||"")} ${esc(p.title)}</option>`).join("")}<option value="library" ${SR.project==="library"?"selected":""}>📚 Library</option></select>
+      <span class="muted" style="font-size:12.5px;margin-left:auto">${SR.stats?`${SR.stats.docs.toLocaleString()} passages indexed`:""}</span></div>`;
+  renderSearchHits() }
+function renderSearchHits(){
+  const el=$("#srchHits");
+  if(!SR.q){ el.innerHTML=`<div class="empty"><span>Type to search the whole board: items and their notes, experiments, the map, thoughts, the text of files and documents, paper drafts, every paper's full text, ideas, topics and chats. "Quoted words" match a phrase.</span></div>`; return }
+  if(!SR.hits.length){ el.innerHTML=SR.busy?`<div class="empty">${ic("loader","sm spin")}<span>Searching…</span></div>`:`<div class="empty"><span>Nothing matches “${esc(SR.q)}”${SR.kinds||SR.project?" with these filters":""}.</span></div>`; return }
+  el.innerHTML=`<div class="muted" style="font-size:13px;margin:0 0 10px">${SR.total} result${SR.total===1?"":"s"}</div><div class="card list srlist">${SR.hits.map((h,i)=>`<button class="srhit" data-hit="${i}">
+      <span class="sicon sm">${ic(SK[h.kind][0],"sm")}</span>
+      <span class="srb"><span class="srt">${h.title_html||esc(h.id)}</span>
+        <span class="srm"><span>${esc(h.icon||"")} ${esc(h.project)}</span>·<b>${esc(h.id)}</b><span>${SK[h.kind][1]}${hitWhere(h)?" · "+hitWhere(h):""}</span>${h.at?`·<span>${ago(h.at)}</span>`:""}${h.more?`<span class="muted">+${h.more} more passage${h.more>1?"s":""}</span>`:""}</span>
+        <span class="srs">${h.snippet_html}</span></span></button>`).join("")}</div>
+    ${SR.hits.length<SR.total?`<div style="text-align:center;margin-top:14px"><button class="btn" data-srmore>Show more</button></div>`:""}`;
+}
+let srT=0, srN=0;
+async function runSearch(more){
+  const n=++srN, q=SR.q.trim();
+  if(!q){ SR.hits=[]; SR.total=0; renderSearchHits(); return }
+  SR.busy=true; if(!more) renderSearchHits();
+  try{ const j=await http(`/api/search?q=${encodeURIComponent(q)}&limit=30&offset=${more?SR.hits.length:0}${SR.kinds?"&kinds="+SR.kinds:""}${SR.project?"&project="+encodeURIComponent(SR.project):""}`);
+    if(n!==srN) return; SR.hits=more?SR.hits.concat(j.hits):j.hits; SR.total=j.total }catch(e){ if(n===srN) toast(e.message,"alert") }
+  SR.busy=false; if(n===srN&&view==="search") renderSearchHits() }
+function searchHash(){ return "#/search"+(SR.q?"/"+encodeURIComponent(SR.q):"") }
+$("#view-search").addEventListener("input",e=>{ if(e.target.id!=="srchIn") return; SR.q=e.target.value; history.replaceState(null,"",searchHash()); clearTimeout(srT); srT=setTimeout(()=>runSearch(),180) });
+$("#view-search").addEventListener("change",e=>{ if(e.target.id==="srchProj"){ SR.project=e.target.value; runSearch() } });
+$("#view-search").addEventListener("keydown",e=>{ if(e.target.id==="srchIn"&&e.key==="Enter"){ clearTimeout(srT); runSearch() } });
+$("#view-search").addEventListener("click",e=>{
+  const k=e.target.closest("[data-k]"); if(k){ SR.kinds=k.dataset.k; document.querySelectorAll("#srchKinds button").forEach(b=>b.classList.toggle("on",b===k)); runSearch(); return }
+  if(e.target.closest("[data-srmore]")) return runSearch(true);
+  const h=e.target.closest("[data-hit]"); if(h) openHit(SR.hits[+h.dataset.hit]) });
+function showSearch(q){
+  if(q!==undefined&&q!==SR.q){ SR.q=q; SR.hits=[] }
+  renderSearch(); runSearch(); http("/api/search/stats").then(s=>{ SR.stats=s; if(view==="search") renderSearch() }).catch(()=>{});
+  setTimeout(()=>{ const i=$("#srchIn"); if(i&&!narrow.matches){ i.focus(); i.setSelectionRange(i.value.length,i.value.length) } },30) }
 
 window.addEventListener("hashchange",route);
 route();
