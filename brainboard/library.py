@@ -476,7 +476,10 @@ def apply_op(op, who="me"):
             text = op["text"].strip()
             if not text:
                 raise ValueError("empty note")
-            p.setdefault("notes", []).append({"who": who, "at": core.now(), "text": text})
+            n = {"who": who, "at": core.now(), "text": text}
+            if core.mentions(text):
+                n["mentions"] = core.mentions(text)
+            p.setdefault("notes", []).append(n)
             p["updated"] = core.now()
             _log(data, who, "commented: " + (text[:80] + "…" if len(text) > 80 else text), p["id"])
         else:

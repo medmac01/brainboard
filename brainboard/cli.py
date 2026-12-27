@@ -7,9 +7,10 @@ or run `cli.py config --url http://host:2001` once (writes ~/.config/brainboard/
 With accounts on the server, sign in as yours: `cli.py config --url http://host:2001 --user alice`
 (or BRAINBOARD_USER); without a user the password is the original (admin) workspace's.
 
-Accounts (each one a separate workspace; run these on the server host, against its data directory)
+Accounts (each one a separate workspace; on the server host, or as an admin against the server; or in the app)
   python3 brainboard/cli.py account-add alice              # asks for a password; --admin shares the original workspace
-  python3 brainboard/cli.py accounts                       # account-passwd NAME · account-delete NAME
+  python3 brainboard/cli.py accounts                       # account-passwd NAME · account-set NAME disabled=yes
+  python3 brainboard/cli.py account-delete alice --transfer   # its projects and papers go to the admin workspace
   python3 brainboard/cli.py -p thesis project-set members=alice,bob   # let them open and edit a project
 
 Which project? First match wins: -p/--project, $BRAINBOARD_PROJECT, a `.brainboard` file in this
@@ -19,7 +20,9 @@ active project.
 Examples
   python3 brainboard/cli.py projects
   python3 brainboard/cli.py -p thesis summary
-  python3 brainboard/cli.py inbox                    # notes and thoughts waiting for *you* (per item)
+  python3 brainboard/cli.py inbox                    # notes and thoughts waiting for *you* (per item), @mentions included
+  python3 brainboard/cli.py mentions                 # every project: notes that tag @you (your --who) not answered yet
+  python3 brainboard/cli.py note E03 "@codex can you review the diff?"   # tag a person or agent by handle
   python3 brainboard/cli.py next                     # what to work on
   python3 brainboard/cli.py list --status todo,doing --priority P1
   python3 brainboard/cli.py show E03
@@ -707,27 +710,60 @@ def cmd_inbox(a, data):
     """Per item: notes by the person (or --from) posted after my own last note on that item, plus their open thoughts."""
     me, found = a.who, False
     frm = None if a.frm == "all" else set(a.frm.split(","))
-    asks = lambda who: who != me and (frm is None or who in frm)
+    tags = lambda n: me.lower() in (n.get("mentions") or core.mentions(n.get("text", "")))
+    asks = lambda n: n["who"] != me and (frm is None or n["who"] in frm or tags(n))   # an @mention always counts
     for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []) + data.get("drafts", []):
         notes = it.get("notes", [])
         mine = [k for k, n in enumerate(notes) if n["who"] == me]
         start = mine[-1] + 1 if mine else 0
-        waiting = [n for n in notes[start:] if asks(n["who"])]
+        waiting = [n for n in notes[start:] if asks(n)]
         if not waiting:
             continue
         found = True
         print(line(it))
         for n in waiting:
-            print(f"  [{n['at'][:16]} {n['who']}]\n" + wrap(n["text"]))
+            print(f"  [{n['at'][:16]} {n['who']}{'  → @' + me if tags(n) else ''}]\n" + wrap(n["text"]))
         print()
-    th = [t for t in data.get("thoughts", []) if not t.get("done") and asks(t["who"])]
+    th = [t for t in data.get("thoughts", []) if not t.get("done") and asks(t)]
     if th:
         found = True
         print("Open thoughts:")
         for t in th:
-            print(f"  {t['id']} {t['at'][:16]} {t['who']}: {t['text']}")
+            print(f"  {t['id']} {t['at'][:16]} {t['who']}{' → @' + me if tags(t) else ''}: {t['text']}")
     if not found:
         print(f"nothing waiting for {me}")
+
+
+def cmd_mentions(a):
+    """Every project: notes that tag @<you> and that you haven't answered on that item yet, and open thoughts that tag you."""
+    me, found = a.who.lower(), False
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=a.days)).timestamp()
+    ts = lambda iso: dt.datetime.fromisoformat(iso).timestamp() if iso else 0
+    for p in list_projects():
+        if p.get("archived") and not a.archived:
+            continue
+        data = load(p["slug"])
+        hits = []
+        for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []) + data.get("drafts", []):
+            notes = it.get("notes", [])
+            mine = [k for k, n in enumerate(notes) if n["who"].lower() == me]
+            start = mine[-1] + 1 if mine else 0
+            for n in notes[start:]:
+                if me in (n.get("mentions") or core.mentions(n["text"])) and ts(n["at"]) >= since:
+                    hits.append((it, n))
+        th = [t for t in data.get("thoughts", []) if not t.get("done") and t["who"].lower() != me
+              and me in (t.get("mentions") or core.mentions(t["text"])) and ts(t["at"]) >= since]
+        if not hits and not th:
+            continue
+        found = True
+        print(f"== {p['slug']}  ({p['title']})")
+        for it, n in hits:
+            print(f"{line(it)}\n  [{n['at'][:16]} {n['who']}]\n" + wrap(n["text"]))
+        for t in th:
+            print(f"  {t['id']} {t['at'][:16]} {t['who']}: {t['text']}")
+        print()
+    if not found:
+        print(f"nobody is waiting on @{me}")
 
 
 def cmd_exp(a, data):
@@ -1407,7 +1443,7 @@ def lib_route(a):
 GLOBAL_CMDS = {"projects", "project_add", "use", "config", "papers", "paper_add", "paper_set", "paper_card",
                "paper_text", "paper_refresh", "paper_pdf", "paper_attach", "paper_delete", "grep", "bib",
                "ideas", "idea_add", "idea_promote", "topics", "topic_add", "topic_papers", "topic_context",
-               "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete"}
+               "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete", "account_set", "mentions"}
 
 
 # ---------- accounts (local only: they are managed on the server host) ----------
@@ -1429,32 +1465,56 @@ def _new_password(name):
 
 
 def cmd_accounts(a):
-    acc = _accounts()
-    rows = acc.listing()
+    rows = _http("/api/accounts")["accounts"] if URL else _accounts().listing()
     for u in rows:
-        print(f"{u['name']:<20} {'admin (original workspace)' if u['admin'] else 'own workspace':<28} since {u['created'][:10]}")
+        print(f"{u['name']:<20} {'admin (original workspace)' if u['admin'] else 'own workspace':<28} "
+              f"{'DISABLED  ' if u.get('disabled') else ''}{u.get('display') or '':<20} since {u.get('created', '')[:10]}")
     if not rows:
         print("no accounts yet (the shared BRAINBOARD_PASSWORD signs in to the original workspace); add one with account-add")
 
 
 def cmd_account_add(a):
-    acc = _accounts()
-    acc.add(a.name, _new_password(a.name), a.admin)
+    if URL:
+        _http("/api/accounts", {"op": "create", "name": a.name, "password": _new_password(a.name), "admin": a.admin,
+                                "display": a.display or ""})
+    else:
+        _accounts().add(a.name, _new_password(a.name), a.admin, a.display or "")
     print(f"added {a.name.lower()}: " + ("admin, sees the original workspace" if a.admin else
           "a separate workspace; share a project with  project-set members=" + a.name.lower())
           + "\nThe running server picks it up on the next request.")
 
 
 def cmd_account_passwd(a):
-    acc = _accounts()
-    acc.set_password(a.name.lower(), _new_password(a.name))
+    if URL:
+        _http("/api/accounts", {"op": "password", "name": a.name.lower(), "password": _new_password(a.name)})
+    else:
+        _accounts().set_password(a.name.lower(), _new_password(a.name))
     print(f"password changed for {a.name.lower()}")
 
 
 def cmd_account_delete(a):
-    acc = _accounts()
-    acc.delete(a.name.lower())
-    print(f"removed {a.name.lower()}; what it made stays on disk (owner {a.name.lower()!r})")
+    if URL:
+        moved = _http("/api/accounts", {"op": "delete", "name": a.name.lower(), "transfer": a.transfer})["moved"]
+    else:
+        acc = _accounts()
+        acc.delete(a.name.lower())
+        moved = acc.forget(a.name.lower(), transfer=a.transfer)
+    print(f"removed {a.name.lower()}; " + (f"{moved} project(s) and its papers moved to the admin workspace" if a.transfer
+          else f"what it made stays on disk (owner {a.name.lower()!r}); --transfer hands it to the admin workspace"))
+
+
+def cmd_account_set(a):
+    f = {}
+    for kv in a.pairs:
+        k, _, v = kv.partition("=")
+        if k not in ("display", "admin", "disabled"):
+            raise ValueError("account-set takes display=…, admin=yes|no, disabled=yes|no")
+        f[k] = v if k == "display" else v.lower() in ("1", "yes", "true", "on")
+    if URL:
+        _http("/api/accounts", {"op": "update", "name": a.name.lower(), "fields": f})
+    else:
+        _accounts().update(a.name.lower(), **f)
+    print(f"updated {a.name.lower()}: " + ", ".join(f"{k}={v}" for k, v in f.items()))
 
 
 def main():
@@ -1475,12 +1535,18 @@ def main():
     p = sub.add_parser("config", help="show or set url/password/who in your config")
     p.add_argument("--url"); p.add_argument("--who", dest="set_who")
     p.add_argument("--user", help="your account on the server ('' to sign in with the shared password)")
-    p = sub.add_parser("accounts", help="list accounts (local data directory only)")
-    p = sub.add_parser("account-add", help="create an account: a separate workspace (local only; asks for a password)")
+    p = sub.add_parser("accounts", help="list accounts (on the server host, or as an admin against the server)")
+    p = sub.add_parser("account-add", help="create an account: a separate workspace (asks for a password)")
     p.add_argument("name"); p.add_argument("--admin", action="store_true", help="shares the original workspace")
-    p = sub.add_parser("account-passwd", help="set an account's password (local only)"); p.add_argument("name")
-    p = sub.add_parser("account-delete", help="remove an account; its projects and papers stay on disk (local only)")
-    p.add_argument("name")
+    p.add_argument("--display", help="the name shown in the app")
+    p = sub.add_parser("account-passwd", help="set an account's password"); p.add_argument("name")
+    p = sub.add_parser("account-set", help="change an account: display=…  admin=yes|no  disabled=yes|no")
+    p.add_argument("name"); p.add_argument("pairs", nargs="+", metavar="field=value")
+    p = sub.add_parser("account-delete", help="remove an account; its projects and papers stay on disk unless --transfer")
+    p.add_argument("name"); p.add_argument("--transfer", action="store_true", help="hand its projects and papers to the admin workspace")
+    p = sub.add_parser("mentions", help="notes and thoughts in every project that tag @you and wait for an answer")
+    p.add_argument("--days", type=int, default=30, help="how far back (default %(default)s)")
+    p.add_argument("--archived", action="store_true", help="include archived projects")
     p = sub.add_parser("summary")
     p = sub.add_parser("inbox", help="notes and thoughts waiting for you")
     p.add_argument("--from", dest="frm", default=CFG.get("human", "me"),

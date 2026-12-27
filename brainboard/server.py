@@ -56,7 +56,14 @@ API
   POST /api/chats/K01/send {text, model}   → text/event-stream of the agent's steps and answer
   POST /api/chats/K01 {op: "update", fields} | {op: "delete"}
   GET  /api/library/bib?ids=P01,P02  (or ?project=slug, or nothing for all) → BibTeX
-  GET  /api/config                   {"voice": bool, "asr_model": …, "user", "signer", "admin", "accounts": [names]}
+  GET  /api/config                   {"voice": bool, "asr_model": …, "user", "signer", "admin", "accounts": [names], "people": […]}
+  GET  /api/accounts                 every account (name, display, admin, disabled, created; admins also see projects owned)
+  POST /api/accounts                 admins: {"op":"create","name","password","admin","display"} | {"op":"update","name",
+                                     "fields":{display,admin,disabled}} | {"op":"password","name","password"} |
+                                     {"op":"delete","name","transfer":bool}
+  POST /api/me                       {"op":"password","current","password"} | {"op":"profile","display"}
+  GET  /api/notifications?v=…&limit=50   new notes, replies and @mentions for the signed-in person ({"same":true} if v matches)
+  POST /api/notifications            {"op":"read","keys":[…]} | {"op":"read_all"} | {"op":"level","level":"all|involved|mentions"}
 Every route only sees the signed-in account's workspace: its projects (plus those it is a member of), and its
 papers, ideas, topics and chats (plus papers and ideas tagged with a project it can see).
   POST /api/transcribe               raw audio body (Content-Type: audio/…) → {"text": …}
@@ -85,6 +92,7 @@ import files  # noqa: E402
 import library  # noqa: E402
 import chat  # noqa: E402
 import accounts  # noqa: E402
+import notify  # noqa: E402
 
 INDEX = os.path.join(core.HERE, "index.html")
 LOGIN = os.path.join(core.HERE, "login.html")
@@ -312,7 +320,28 @@ class Handler(BaseHTTPRequestHandler):
                                     "https_port": int(os.environ.get("BRAINBOARD_TLS_PORT", 0) or 0),
                                     "user": self.acct["name"], "signer": accounts.signer(self.acct),
                                     "admin": bool(self.acct.get("admin")), "session": bool(self.session),
-                                    "accounts": [u["name"] for u in accounts.listing()]})
+                                    "accounts": [u["name"] for u in accounts.listing()],
+                                    "display": accounts.display_name(self.acct["name"]),
+                                    "people": [{k: u[k] for k in ("name", "display", "admin", "disabled")}
+                                               for u in accounts.listing()]})
+        if path == "/api/accounts":
+            rows = accounts.listing()
+            if self.acct.get("admin"):
+                owned = {}
+                for p in core.list_projects():
+                    owned[p["owner"]] = owned.get(p["owner"], 0) + 1
+                for u in rows:
+                    u["projects"] = owned.get("" if u["admin"] else u["name"], 0)
+            else:
+                rows = [{k: u[k] for k in ("name", "display", "admin")} for u in rows if not u["disabled"]]
+            return self._send(200, {"accounts": rows, "me": self.acct["name"], "admin": bool(self.acct.get("admin")),
+                                    "auth": bool(PASSWORD or accounts.enabled())})
+        if path == "/api/notifications":
+            q = self._query()
+            slugs = sorted(accounts.visible_slugs(self.acct) if accounts.enabled() else core.slugs())
+            if q.get("v") and q["v"] == notify.token(self.acct, slugs):
+                return self._send(200, {"same": True})
+            return self._send(200, notify.listing(self.acct, slugs, q.get("limit", 50), self._scope()))
         if path.startswith("/api/library"):
             return self._library_get(path)
         if PFILE_RE.match(path) or PFILES_RE.match(path):
@@ -356,6 +385,17 @@ class Handler(BaseHTTPRequestHandler):
     def _post(self, path):
         if path == "/api/transcribe":
             return self._transcribe()
+        if path in ("/api/accounts", "/api/me", "/api/notifications"):
+            try:
+                return self._people_post(path, self._body())
+            except PermissionError as e:
+                return self._send(403, {"error": str(e)})
+            except OverflowError:
+                return self._send(413, {"error": "body too large"})
+            except KeyError as e:
+                return self._send(404, {"error": str(e).strip("'\"")})
+            except (ValueError, TypeError, AttributeError) as e:
+                return self._send(400, {"error": str(e)})
         if path.startswith("/api/library/"):
             return self._library_post(path)
         if path == "/api/chats" or CHAT_RE.match(path):
@@ -396,6 +436,68 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": str(e).strip("'\"")})
         except (ValueError, TypeError) as e:
             return self._send(400, {"error": str(e)})
+
+    def _people_post(self, path, body):
+        if not self._same_origin():   # also without sign-in: another site must not make the first admin
+            raise PermissionError("cross-site request refused")
+        op = body.get("op")
+        if path == "/api/notifications":
+            if op == "read":
+                notify.mark(self.acct, keys=[str(k) for k in body.get("keys") or []][:500])
+            elif op == "read_all":
+                notify.mark(self.acct, all_=True)
+            elif op == "level":
+                notify.mark(self.acct, level=str(body.get("level", "")))
+            else:
+                raise ValueError("op must be read, read_all or level")
+            return self._send(200, {"ok": True})
+        if path == "/api/me":
+            u = accounts.find(self.acct["name"])
+            if not u:
+                raise ValueError("you are signed in with the server's shared password, which has no account to change;"
+                                 " an admin can make you one under Accounts")
+            if op == "profile":
+                accounts.update(u["name"], display=body.get("display", ""))
+                return self._send(200, {"ok": True})
+            if op == "password":
+                if not accounts.authenticate(u["name"], str(body.get("current") or "")):
+                    raise PermissionError("your current password is wrong")
+                accounts.set_password(u["name"], str(body.get("password") or ""))
+                acct = accounts.find(u["name"])   # the old cookie no longer verifies: give this browser a new one
+                return self._send(200, {"ok": True}, extra=[self._set_cookie(
+                    accounts.session_new({"name": acct["name"]}, PASSWORD), accounts.SESSION_DAYS)])
+            raise ValueError("op must be profile or password")
+        # /api/accounts: admins only
+        if not self.acct.get("admin"):
+            raise PermissionError("only an admin manages accounts")
+        name = str(body.get("name") or "").strip().lower()
+        first = not accounts.enabled()
+        if op == "create":
+            if first and not PASSWORD and not body.get("admin"):
+                raise ValueError("the first account must be an admin: once it exists, everyone signs in")
+            name = accounts.add(name, str(body.get("password") or ""), bool(body.get("admin")), body.get("display", ""))
+            extra = []
+            if first and not PASSWORD:   # sign-in just turned on: keep this browser signed in, as the new admin
+                extra = [self._set_cookie(accounts.session_new({"name": name}), accounts.SESSION_DAYS)]
+            return self._send(200, {"ok": True, "name": name, "signed_in": bool(extra)}, extra=extra)
+        if not accounts.find(name):
+            raise KeyError(f"no such account: {name}")
+        if op == "update":
+            f = body.get("fields") or {}
+            if name == self.acct["name"] and (f.get("disabled") or f.get("admin") is False):
+                raise ValueError("you can't lock yourself out: ask another admin")
+            accounts.update(name, display=f.get("display"), admin=f.get("admin"), disabled=f.get("disabled"))
+        elif op == "password":
+            accounts.set_password(name, str(body.get("password") or ""))
+        elif op == "delete":
+            if name == self.acct["name"]:
+                raise ValueError("you can't delete your own account: ask another admin")
+            accounts.delete(name)
+            moved = accounts.forget(name, transfer=bool(body.get("transfer")))
+            return self._send(200, {"ok": True, "moved": moved})
+        else:
+            raise ValueError("op must be create, update, password or delete")
+        return self._send(200, {"ok": True})
 
     def _check_members(self, slug, fields):
         """Only a project's owner changes who else can open it, and only to existing accounts."""

@@ -63,6 +63,22 @@ def save(chat):
     os.replace(tmp, _path(chat["id"]))
 
 
+def disown(name):
+    """Hand a removed account's chats to the original workspace."""
+    if not os.path.isdir(CHATS):
+        return
+    for f in os.listdir(CHATS):
+        if f.endswith(".json") and ID_RE.match(f[:-5]):
+            try:
+                with open(os.path.join(CHATS, f), encoding="utf-8") as fh:
+                    c = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if c.get("owner") == name:
+                c.pop("owner")
+                save(c)
+
+
 def list_chats():
     out = []
     if os.path.isdir(CHATS):

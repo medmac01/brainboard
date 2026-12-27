@@ -68,6 +68,18 @@ DRAFT_VERSIONS = 40      # how many versions of a draft are kept
 META_FIELDS = {"title", "description", "icon", "color", "categories", "people", "archived", "members"}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 ACTIVITY_CAP = 500
+# @handle in a note or thought tags a person or an agent (not inside an email address or a path)
+MENTION_RE = re.compile(r"(?<![\w@./`])@([A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*)")
+
+
+def mentions(text):
+    """The handles a text tags, lowercased, in order, without repeats."""
+    out = []
+    for h in MENTION_RE.findall(text or ""):
+        h = h.lower()[:32]
+        if h not in out:
+            out.append(h)
+    return out
 
 
 def now():
@@ -567,7 +579,10 @@ def apply_op(slug, op, who="me"):
             text = op["text"].strip()
             if not text:
                 raise ValueError("empty note")
-            it.setdefault("notes", []).append({"who": who, "at": now(), "text": text})
+            n = {"who": who, "at": now(), "text": text}
+            if mentions(text):
+                n["mentions"] = mentions(text)
+            it.setdefault("notes", []).append(n)
             it["updated"] = now()
             _log(data, who, "commented: " + (text[:80] + "…" if len(text) > 80 else text), it["id"])
         elif kind == "thought":
@@ -575,6 +590,8 @@ def apply_op(slug, op, who="me"):
             if not text:
                 raise ValueError("empty thought")
             th = {"id": _next_id(thoughts, "T"), "who": who, "at": now(), "text": text, "done": False}
+            if mentions(text):
+                th["mentions"] = mentions(text)
             if op.get("parent"):
                 th["parent"] = _check_parent(data, th["id"], op["parent"])
             thoughts.insert(0, th)
@@ -586,6 +603,8 @@ def apply_op(slug, op, who="me"):
             if "parent" in f:
                 f["parent"] = _check_parent(data, th["id"], f["parent"])
             th.update(f)
+            if "text" in f:
+                th["mentions"] = mentions(th["text"])
         elif kind == "thought_delete":
             th = _find(thoughts, op["id"])
             thoughts.remove(th)

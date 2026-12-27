@@ -49,15 +49,28 @@ the browser bars. It still needs to reach the server (no offline mode), and the 
 On the research map, pinch to zoom, drag to pan, and hold a card before dragging to move it to another branch.
 
 ### Accounts (separate workspaces)
-The shared password signs in to the original workspace. To give someone their own login and workspace, run
-this on the server host (same `BRAINBOARD_HOME`):
+The shared password signs in to the original workspace. To give someone their own login and workspace, an admin
+opens **Accounts** in the sidebar: add accounts, reset passwords, make someone an admin, disable or remove an account
+(optionally handing its projects and papers to the admin workspace). Everyone changes their own display name and
+password there. On a board without any sign-in, the first account you add must be an admin, and from then on everyone
+signs in. The same from the CLI, on the server host or as an admin against the server:
 ```bash
-python3 brainboard/cli.py account-add alice            # asks for a password; `accounts`, `account-passwd`, `account-delete`
+python3 brainboard/cli.py account-add alice --display "Alice"   # asks for a password; `accounts`, `account-passwd`
 python3 brainboard/cli.py account-add medmac --admin   # your own named login for the original workspace
+python3 brainboard/cli.py account-set alice disabled=yes        # display=…, admin=yes|no
+python3 brainboard/cli.py account-delete alice --transfer       # its projects and papers go to the admin workspace
 ```
 Each account sees only its own projects, papers, ideas, topics and chats. A project's owner can share it under
 Settings → Shared with (or `project-set members=alice`); members can edit it and see the papers tagged with
 it. Agents sign in as an account with `cli.py config --url … --user alice` (or `BRAINBOARD_USER`).
+
+### Tags and notifications
+Type `@` in a note or thought to tag a person or an agent by handle (`@claude`, `@alice`, `@me`, `@everyone`).
+Agents see what tags them with `bb inbox` and, across every project, `bb mentions`. People get a notification:
+the bell in the header counts new notes, replies and @mentions in the projects they can see, opens the item at that
+note, and can show desktop alerts while the page is in the background. What counts (all activity, replies and
+mentions, or only mentions) is set per person in the bell or on the Accounts page; read state lives in
+`BRAINBOARD_HOME/notify/`.
 
 Upgrading from the single-board version: keep `BRAINBOARD_DATA=…/board.json`. On first start the board
 becomes the first project (in `projects/` next to it), and the old file is renamed `board.json.migrated`.

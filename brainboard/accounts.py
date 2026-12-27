@@ -92,7 +92,7 @@ def authenticate(name, pw, legacy=""):
         return dict(_OK[key])
     u = find(name)
     if u:
-        if not _check(pw, u["pw"]):
+        if u.get("disabled") or not _check(pw, u["pw"]):
             return None
         if len(_OK) > 256:
             _OK.clear()
@@ -150,24 +150,52 @@ def session_check(token, legacy=""):
     except (ValueError, AttributeError):
         return None, 0
     u = find(name) if name else None
+    if u and u.get("disabled"):
+        return None, 0
     secret = u["pw"] if u else ("" if name else legacy)
     if not secret or exp < time.time() or not hmac.compare_digest(sig.encode(), _sign(name, exp, secret).encode()):
         return None, 0
     return ({"name": u["name"], "admin": bool(u.get("admin"))} if u else dict(ADMIN)), exp
 
 
-def add(name, pw, admin=False):
+RESERVED = ("me", "claude", "codex", "brainboard", "agent", "all", "everyone")
+
+
+def add(name, pw, admin=False, display=""):
     name = (name or "").strip().lower()
     if not NAME_RE.match(name):
         raise ValueError("account names are 2-32 characters: lowercase letters, digits, . _ -, starting with a letter")
-    if name in ("me", "claude", "codex", "brainboard"):
+    if name in RESERVED:
         raise ValueError(f"{name!r} is reserved (it is used to sign notes)")
     if len(pw or "") < 8:
         raise ValueError("passwords need at least 8 characters")
     data = load()
     if any(u["name"] == name for u in data["users"]):
         raise ValueError(f"account {name!r} already exists")
-    data["users"].append({"name": name, "pw": _hash(pw), "admin": bool(admin), "created": core.now()})
+    data["users"].append({"name": name, "pw": _hash(pw), "admin": bool(admin), "display": _display(display),
+                          "disabled": False, "created": core.now()})
+    save(data)
+    return name
+
+
+def _display(v):
+    return " ".join(str(v or "").split())[:60]
+
+
+def update(name, display=None, admin=None, disabled=None):
+    """Change an account's display name, role or whether it may sign in. There is always one admin who can."""
+    data = load()
+    u = next((x for x in data["users"] if x["name"] == name), None)
+    if not u:
+        raise KeyError(f"no such account: {name}")
+    if display is not None:
+        u["display"] = _display(display)
+    if admin is not None:
+        u["admin"] = bool(admin)
+    if disabled is not None:
+        u["disabled"] = bool(disabled)
+    if not any(x.get("admin") and not x.get("disabled") for x in data["users"]):
+        raise ValueError("there must stay at least one admin who can sign in")
     save(data)
 
 
@@ -188,12 +216,55 @@ def delete(name):
     keep = [u for u in data["users"] if u["name"] != name]
     if len(keep) == len(data["users"]):
         raise KeyError(f"no such account: {name}")
+    if keep and not any(x.get("admin") and not x.get("disabled") for x in keep):
+        raise ValueError("there must stay at least one admin who can sign in")
     data["users"] = keep
     save(data)
 
 
 def listing():
-    return [{"name": u["name"], "admin": bool(u.get("admin")), "created": u.get("created", "")} for u in load()["users"]]
+    return [{"name": u["name"], "admin": bool(u.get("admin")), "display": u.get("display", ""),
+             "disabled": bool(u.get("disabled")), "created": u.get("created", "")} for u in load()["users"]]
+
+
+def display_name(name):
+    u = find(name)
+    return (u or {}).get("display") or name
+
+
+def forget(name, transfer=False):
+    """After deleting an account: take it off every project's members, and with transfer hand what its workspace
+    owned (projects, papers, ideas, topics, chats) to the original workspace. Returns how many projects moved."""
+    moved = 0
+    for slug in core.slugs():
+        with core.locked(slug):
+            try:
+                data = core.load(slug)
+            except (OSError, ValueError):
+                continue
+            m, changed = data["meta"], False
+            if name in (m.get("members") or []):
+                m["members"] = [x for x in m["members"] if x != name]
+                changed = True
+            if transfer and (m.get("owner") or "") == name:
+                m["owner"], changed, moved = "", True, moved + 1
+                core._log(data, "brainboard", f"moved to the admin workspace (account {name} was removed)")
+            if changed:
+                m["rev"] = m.get("rev", 0) + 1
+                core.save(slug, data)
+    if transfer:
+        import library
+        import chat
+        with library.locked():
+            lib = library.load() if os.path.exists(library.FILE) else {}
+            for coll in ("papers", "ideas", "topics"):
+                for r in lib.get(coll, []):
+                    if r.get("owner") == name:
+                        r.pop("owner")
+            if lib:
+                library.save(lib)
+        chat.disown(name)
+    return moved
 
 
 # ---------- what an account may see ----------

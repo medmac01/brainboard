@@ -32,8 +32,11 @@ a result, a draft paragraph, a reviewer comment) before asking the user or guess
 
 ## "Check the board"
 1. `bb -p <slug> inbox`. This lists, **per item**, every note by the user (`me`) posted after your own last
-   note on that item, plus the user's open thoughts. `--from all` also includes other agents' notes. Don't filter by a global timestamp. Notes
+   note on that item, plus the user's open thoughts. `--from all` also includes other agents' notes. Notes that
+   tag you (`@{{WHO}}`) are always included, from anyone, marked `→ @{{WHO}}`. Don't filter by a global timestamp. Notes
    written between your reads are easy to miss that way.
+   `bb mentions` does the same for tags across **every** project: notes and open thoughts that tag `@{{WHO}}` and
+   that you haven't answered on that item yet.
 2. Answer **every** entry: do the work, ask a question, or say it's parked. Reply with `note`, then set the
    status (`done`, `blocked`, or `decide`).
 3. `bb -p <slug> next` for what to work on after that (decisions first, then doing, then P1 todos).
@@ -47,8 +50,13 @@ bb -p S note E05 "Changed X in path/file.py:42 because …"
 bb -p S set E05 status=decide             # needs the user's call; put the options in a note first
 bb -p S add "New issue" --cat Inbox --priority P1 --issue "…"
 bb -p S thought "Question for the user: …"
+bb -p S note E05 "@codex can you review the diff in api.py?"   # tag another agent or a person by handle
 bb -p S list --status todo,doing --priority P1
 ```
+Tagging: `@handle` in a note or thought tags a person or agent (the project's People & agents, plus the accounts it is
+shared with; `@me` is the board's owner, `@everyone` everyone on the project). The person gets a notification in the app;
+an agent sees it in its `inbox`/`mentions`. Tag the user when you need their attention on a specific note, and tag
+another agent when you hand work to it; answer a tag in the same thread.
 ## Calendar (the user's day-by-day to-dos, per project)
 A to-do is an ordinary item with a `due` day, shown on that day in the Calendar tab, so notes, status, owner and the
 rest work as usual. DAY is YYYY-MM-DD, `today`, `tomorrow`, `+3`, `fri`, …

@@ -620,6 +620,59 @@ body.voice .mic{display:inline-flex}
 .act a{cursor:pointer;font-weight:500}
 @media (max-width:640px){.act{grid-template-columns:auto minmax(0,1fr)}.act .when{grid-column:1/-1}}
 
+/* notifications: the bell, its panel */
+.bellwrap{position:relative}
+.bdg{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--p1);color:#fff;font-size:11px;font-weight:650;line-height:19px;text-align:center;box-shadow:0 0 0 2px var(--bg);font-variant-numeric:tabular-nums;pointer-events:none}
+.bdg[hidden]{display:none}
+.npanel{position:absolute;top:calc(100% + 8px);right:-60px;width:min(420px,calc(100vw - 24px));max-height:min(620px,calc(100vh - 90px));display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-pop);z-index:60;overflow:hidden}
+.npanel.on{display:flex}
+.nhead{display:flex;align-items:center;gap:8px;padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.nhead h3{margin:0;font-size:15px;flex:1}
+.nhead .sel{min-height:32px;font-size:12.5px;padding:0 8px}
+.nlist{overflow-y:auto;flex:1;padding:4px}
+.nitem{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:10px;border-radius:11px;position:relative}
+.nitem:hover{background:var(--panel2)}
+.nitem.un{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.nitem.un::after{content:"";position:absolute;right:10px;top:15px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.nitem .nb{min-width:0;flex:1;padding-right:14px}
+.nitem .nt{font-size:13px;color:var(--ink2);line-height:1.4}
+.nitem .nt b{color:var(--ink);font-weight:600}
+.nitem .nx{font-size:13px;margin-top:3px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
+.nitem .nw{font-size:11.5px;color:var(--ink3);margin-top:4px;display:flex;gap:6px;align-items:center}
+.nitem .why{font-size:11px;font-weight:600;border-radius:6px;padding:0 6px;background:var(--accent-soft);color:var(--accent)}
+.nitem .why.mention{background:color-mix(in srgb,var(--p1) 14%,var(--panel));color:var(--p1)}
+.nfoot{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+.nempty{padding:34px 20px;text-align:center;color:var(--ink3);font-size:13.5px}
+.nempty .ic{width:26px;height:26px;display:block;margin:0 auto 8px;color:var(--done)}
+@media (max-width:640px){.npanel{position:fixed;top:64px;right:12px;left:12px;width:auto}}
+/* @mentions: in text, and the picker while typing */
+.mention{font-weight:600;color:var(--oc,var(--accent));background:color-mix(in srgb,var(--oc,var(--accent)) 12%,transparent);border-radius:5px;padding:0 3px;white-space:nowrap}
+.mention.me{color:#fff;background:var(--oc,var(--accent))}
+.mpop{position:fixed;z-index:200;display:none;min-width:220px;max-width:300px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-pop);padding:5px}
+.mpop.on{display:block}
+.mpop button{display:flex;align-items:center;gap:9px;width:100%;border:0;background:none;color:var(--ink);padding:6px 8px;border-radius:8px;text-align:left;font-size:13.5px}
+.mpop button.on{background:var(--accent-soft)}
+.mpop .k{margin-left:auto;font-size:11px;color:var(--ink3)}
+.mpop .hd{font-size:11px;color:var(--ink3);padding:3px 8px 4px}
+.note.focus{box-shadow:0 0 0 2px var(--accent)}
+/* accounts page */
+.acctview{max-width:900px}
+.utable{width:100%;border-collapse:collapse;font-size:13.5px}
+.utable th{text-align:left;font-weight:500;color:var(--ink3);font-size:12px;padding:0 8px 8px;border-bottom:1px solid var(--line)}
+.utable td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.utable tr:last-child td{border-bottom:0}
+.utable .who{display:flex;align-items:center;gap:10px}
+.utable .who small{display:block;color:var(--ink3);font-size:12px}
+.utable .acts{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+.utable tr.off td:not(:last-child){opacity:.55}
+.role{font-size:11.5px;font-weight:600;border-radius:6px;padding:1px 7px;background:var(--panel2);border:1px solid var(--line);color:var(--ink2)}
+.role.admin{background:var(--accent-soft);border-color:var(--tint);color:var(--accent)}
+.role.off{color:var(--p1)}
+.addform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;margin-top:14px}
+.addform label{font-size:12.5px;color:var(--ink2);display:flex;flex-direction:column;gap:4px}
+.addform label.chk{flex-direction:row;align-items:center;gap:7px;min-height:40px}
+@media (max-width:700px){.utable thead{display:none}.utable tr{display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--line)}.utable td{border:0;padding:4px 8px}.utable .acts{grid-column:1/-1;justify-content:flex-start}}
+
 /* settings + modal forms */
 .form{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px 16px;align-items:start}
 .form>label{font-size:14px;color:var(--ink2);padding-top:9px}
@@ -912,6 +965,9 @@ dialog[open]::backdrop{animation:fadein .2s}
   <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
   <symbol id="i-skip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 3.1a4 4 0 0 1 0 7.8M22 21a7 7 0 0 0-4-6.3"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 4h6M9 13v2M15 13v2"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
@@ -964,6 +1020,7 @@ dialog[open]::backdrop{animation:fadein .2s}
   <div class="navlabel">Workspace</div>
   <a class="navi" href="#/" data-nav="home"><svg class="ic"><use href="#i-grid"/></svg>Overview</a>
   <a class="navi" href="#/library" data-nav="library" id="libBtn"><svg class="ic"><use href="#i-book"/></svg>Library <span class="n" id="nLib" hidden></span></a>
+  <a class="navi" href="#/accounts" data-nav="accounts"><svg class="ic"><use href="#i-users"/></svg><span id="acctNavT">Account</span></a>
   <div class="navlabel" id="projLabel">Projects</div>
   <div class="sideprojs" id="sideProjs"></div>
   <div class="switcher proj-only" id="switcher">
@@ -996,10 +1053,12 @@ dialog[open]::backdrop{animation:fadein .2s}
     <div class="spacer"></div>
     <div class="tools">
       <span class="live" id="live" title="Connection to the server"><span class="dot"></span><span id="liveTxt">live</span></span>
+      <div class="bellwrap" id="bellWrap"><button class="iconbtn" id="bellBtn" title="Notifications" aria-label="Notifications" aria-expanded="false"><svg class="ic"><use href="#i-bell"/></svg><span class="bdg" id="bellN" hidden></span></button>
+        <div class="npanel" id="nPanel" role="dialog" aria-label="Notifications"></div></div>
       <a class="iconbtn" href="#/help" title="How this works" aria-label="How this works"><svg class="ic"><use href="#i-help"/></svg></a>
       <button class="iconbtn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme"><svg class="ic"><use id="themeIc" href="#i-moon"/></svg></button>
       <button class="iconbtn" id="logoutBtn" title="Sign out" aria-label="Sign out" hidden><svg class="ic"><use href="#i-logout"/></svg></button>
-      <span class="userchip" id="userChip" hidden title="Signed in as this account"></span>
+      <a class="userchip" id="userChip" hidden href="#/accounts" title="Your account"></a>
       <button class="btn primary" id="newBtn"><svg class="ic sm"><use href="#i-plus"/></svg><span></span></button>
     </div>
   </div>
@@ -1052,6 +1111,12 @@ dialog[open]::backdrop{animation:fadein .2s}
     </div>
   </section>
 
+  <!-- ACCOUNTS -->
+  <section class="view settings acctview" id="view-accounts">
+    <div class="phead"><div class="grow"><h1 id="acctH">Account</h1><p class="desc" id="acctSub"></p></div></div>
+    <div id="acctBody"></div>
+  </section>
+
   <!-- HELP -->
   <section class="view help" id="view-help">
     <div class="card">
@@ -1070,6 +1135,9 @@ dialog[open]::backdrop{animation:fadein .2s}
       <p class="voice-only"><b>Voice input.</b> The <svg class="ic sm"><use href="#i-mic"/></svg> button next to a text box records you, and the transcript is added to that box. Click it again to stop, or press <kbd>Esc</kbd> to discard. Live recording needs the HTTPS address. Over plain HTTP the button lets you pick an audio file instead.</p>
       <p><b>The % ring</b> is priority-weighted: a P1 item counts 3×, P2 2×, P3 1×. Partial progress counts too, so move the slider as you go.</p>
       <p><b>Talking to agents.</b> Leave a note on an item (“Claude: draft the fix for this”) or drop a thought, then tell the agent “check the board”. It answers in the same note thread.</p>
+      <p><b>Tagging.</b> Type <b>@</b> in a note or thought to tag a person or an agent by handle (<code>@claude</code>, <code>@codex</code>, an account name, or <code>@everyone</code>). Agents find what tags them with <code>bb inbox</code> and, across every project, <code>bb mentions</code>; people get a notification. A project's handles are its People &amp; agents (Settings) plus the accounts it's shared with.</p>
+      <p><b>Notifications.</b> The <svg class="ic sm"><use href="#i-bell"/></svg> bell counts new notes and replies in your projects, and @mentions of you. Click one to open the item at that note. In the bell's menu choose what counts (all activity, only replies and mentions, or only mentions), and turn on desktop alerts to hear about them while the page is in the background.</p>
+      <p><b>Accounts.</b> With accounts, everyone signs in with their own name and gets their own workspace; share a project from its Settings. Admins add, disable and remove accounts and reset passwords on the <a href="#/accounts">Accounts</a> page; everyone changes their own name and password there.</p>
       <p><b>Shortcuts.</b> <kbd>⌘</kbd><kbd>K</kbd> find anything by title or id · <kbd>/</kbd> search items · <kbd>t</kbd> new thought · <kbd>g</kbd> all projects · <kbd>Esc</kbd> close panel · <kbd>⌘</kbd><kbd>↵</kbd> save a text box</p>
     </div>
     <div class="card">
@@ -1227,6 +1295,7 @@ echo SLUG > .brainboard           # pin a repo to a project</pre>
 <aside class="drawer" id="drawer" aria-hidden="true"></aside>
 <div class="djump" id="djump"><button class="iconbtn" data-jump="top" title="Back to the top" aria-label="Back to the top"><svg class="ic sm" style="transform:rotate(180deg)"><use href="#i-down"/></svg></button><button class="iconbtn" data-jump="end" title="Jump to the end (latest notes)" aria-label="Jump to the end"><svg class="ic sm"><use href="#i-down"/></svg></button></div>
 <div class="toast" id="toast"></div>
+<div class="mpop" id="mpop" role="listbox" aria-label="Mention someone"></div>
 <dialog id="find" aria-label="Search"><div class="fi"><svg class="ic"><use href="#i-search"/></svg><input id="findIn" autocomplete="off" spellcheck="false" aria-label="Search"><kbd>Esc</kbd></div><div id="findList"></div></dialog>
 <dialog id="ask"><form method="dialog"><div class="dh"><h3 id="askT"></h3></div><div class="db"><input class="inp" id="askIn" autocomplete="off" aria-labelledby="askT"></div>
   <div class="df"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok" id="askOk"></button></div></form></dialog>
@@ -1282,7 +1351,7 @@ const ME = "me";   // the server signs a person's own edits with their account n
     if(r.status===401){ const busy=[...document.querySelectorAll("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])")].some(e=>e.value!==e.defaultValue&&e.offsetParent);
       if(!busy) location.reload(); else if(!told){ told=true; alert("You've been signed out. Copy any text you haven't saved, then reload the page to sign in again.") } }
     return r } }
-let ACCT = {user:"me", admin:true, accounts:[]};   // who is signed in (from /api/config)
+let ACCT = {user:"me", signer:"me", admin:true, accounts:[], people:[], display:"me", session:false};   // who is signed in (from /api/config)
 const ownsProject = m => (m.owner||"") === (ACCT.admin ? "" : ACCT.user);
 let P = [], pVersion = null;          // project list (home)
 let cur = null, S = null, version = null, openId = null, pendingRefresh = false, view = "home";
@@ -1314,6 +1383,15 @@ function mdImage(alt,url){   // both already escaped
   return `<span class="mdfig"><img class="mdimg" src="${src}" alt="${alt||esc(f?f.title:"image")}"${w}${f?` data-fid="${f.id}"`:""} data-cap="${alt}">${alt?`<span class="mdcap">${alt}</span>`:""}</span>`;
 }
 const noImg = t => (t||"").replace(/!\[([^\]]*)\]\([^)\n]*\)/g,(_,a)=>a.replace(/\|\d+$/,"")||"(image)");
+/* @handle tags a person or an agent (as core.MENTION_RE on the server) */
+const MENTION_RX=/(^|[^\w@./`;])@([A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*)/g;
+const myHandles = () => new Set([ACCT.signer,ACCT.user].map(x=>String(x).toLowerCase()));
+const dispOf = h => (ACCT.people.find(u=>u.name===h)||{}).display||"";
+/* who signed a note, as a name: an account's display name; "me" (the admin workspace) is "you" for admins, else the admin's name */
+function whoName(w){ if(w==="me"){ if(ACCT.signer==="me") return "me"; const a=ACCT.people.filter(u=>u.admin&&!u.disabled); return a.length===1?(a[0].display||a[0].name):"admin" }
+  return dispOf(w)||w }
+function mentionHTML(h){ const k=h.toLowerCase(), d=dispOf(k);
+  return `<span class="mention${myHandles().has(k)?" me":""}" style="--oc:${ownerColor(k)}"${d?` title="${esc(d)}"`:""}>@${h}</span>` }
 /* markdown: escape first, then format; enough for notes and results (lists, tables, code, links) */
 function mdInline(t){
   const keep=[]; const stash=h=>`\u0000${keep.push(h)-1}\u0000`;
@@ -1321,6 +1399,7 @@ function mdInline(t){
     .replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g,(_,a,u)=>stash(mdImage(a,u)))
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,l,u)=>stash(`<a href="${u}" target="_blank" rel="noopener">${l}</a>`))
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,(_,b,u)=>b+stash(`<a href="${u}" target="_blank" rel="noopener">${u}</a>`))
+    .replace(MENTION_RX,(_,b,h)=>b+stash(mentionHTML(h)))
     .replace(/\*\*(?=\S)(.+?)\*\*/g,"<b>$1</b>").replace(/(^|[^\w])__(?=\S)(.+?)__(?!\w)/g,"$1<b>$2</b>")
     .replace(/(^|[^\w*])\*(?=[^\s*])([^*]*?[^\s*]|[^\s*])\*(?![\w*])/g,"$1<i>$2</i>")
     .replace(/(^|[^\w])_(?=[^\s_])([^_]*?[^\s_]|[^\s_])_(?!\w)/g,"$1<i>$2</i>")
@@ -1421,6 +1500,7 @@ function parseHash(){
   const parts=location.hash.replace(/^#\/?/,"").split("/").filter(Boolean).map(decodeURIComponent);
   if(!parts.length) return {view:"home"};
   if(parts[0]==="help") return {view:"help"};
+  if(parts[0]==="accounts") return {view:"accounts"};
   if(parts[0]==="library") return {view:"library",tab:["ideas","topics","chat"].includes(parts[1])?parts[1]:null,item:/^[PICK]\d+$/.test(parts[1]||"")?parts[1]:null};
   const isItem=s=>/^[A-Z]+\d+$/.test(s||"");
   const tab=TABS.includes(parts[1])?parts[1]:null;
@@ -1550,6 +1630,7 @@ function renderAll(){
   if(view==="home") renderHome();
   else if(view==="library"){ renderLibrary(); if(openId&&openKind!=="rec") renderLibDrawer(); }
   else if(view==="help") { $("#helpUrl").textContent=location.origin; document.title="How this works · brainboard"; }
+  else if(view==="accounts") renderAccounts();
   else if(S) render();
   $("#nLib").hidden=!papers().length; $("#nLib").textContent=papers().length;
 }
@@ -1559,7 +1640,7 @@ function renderShell(){
   $("#projLabel").textContent=view==="project"?"Project":"Projects";
   if(view!=="project") $("#sideProjs").innerHTML=P.filter(p=>!p.archived).map(p=>`<a class="navi" href="#/${encodeURIComponent(p.slug)}">${ptile(p,"sm")}<span class="t">${esc(p.title)}</span>${p.decide.length?`<span class="n" title="${p.decide.length} to decide">${p.decide.length}</span>`:""}</a>`).join("")||`<button class="navi" data-newproj>${ic("plus")}New project</button>`;
   const sep=ic("right","sm"), tab=view==="project"&&document.querySelector(`#nav [data-tab="${curTab()}"]`);
-  $("#crumbs").innerHTML=view==="project"&&S?`<a href="#/">Projects</a>${sep}<a href="#/${encodeURIComponent(cur)}/focus">${esc(S.meta.title)}</a>${sep}<b>${tab?esc(tab.firstElementChild.nextSibling.textContent.trim()):""}</b>`:`<b>${{home:"Overview",library:"Library",help:"How this works"}[view]||""}</b>`;
+  $("#crumbs").innerHTML=view==="project"&&S?`<a href="#/">Projects</a>${sep}<a href="#/${encodeURIComponent(cur)}/focus">${esc(S.meta.title)}</a>${sep}<b>${tab?esc(tab.firstElementChild.nextSibling.textContent.trim()):""}</b>`:`<b>${{home:"Overview",library:"Library",help:"How this works",accounts:"Accounts"}[view]||""}</b>`;
   const a=newAction(), b=$("#newBtn"); b.style.display=a?"":"none"; if(a){ b.querySelector("span").textContent=a[0]; b.setAttribute("aria-label",a[0]); b.title=a[0] }
 }
 /* the button at the top right adds whatever this page is about */
@@ -1593,7 +1674,7 @@ function findRows(q){
   if(view==="project"&&S){ document.querySelectorAll("#nav [data-tab]").forEach(b=>{ const t=b.firstElementChild.nextSibling.textContent.trim(); add(b.querySelector("use").getAttribute("href").slice(3),t,"Page",()=>go(`#/${encodeURIComponent(cur)}/${b.dataset.tab}`)) });
     for(const r of allRecs()) add((KIND[kindOf(r)]||KIND.item).i,recTitle(r),r.id,()=>openDrawer(r.id),r.id+" "+recTitle(r)) }
   for(const p of P) add("grid",p.title,"Project",()=>go(`#/${encodeURIComponent(p.slug)}`),p.title+" "+p.slug);
-  add("book","Library","Page",()=>go("#/library")); add("help","How this works","Page",()=>go("#/help"));
+  add("book","Library","Page",()=>go("#/library")); add("help","How this works","Page",()=>go("#/help")); add("users","Accounts & notifications","Page",()=>go("#/accounts"));
   for(const p of papers()) add("book",p.short&&!p.title.startsWith(p.short)?p.short+": "+p.title:p.title,p.id,()=>go("#/library/"+p.id),[p.id,p.short,p.title,(p.authors||[]).join(" ")].join(" "));
   for(const i of ideas()) add("bulb",i.title,i.id,()=>go("#/library/"+i.id),i.id+" "+i.title);
   const ws=q.toLowerCase().split(/\s+/).filter(Boolean); if(!ws.length) return out.slice(0,9);
@@ -2300,9 +2381,9 @@ function renderSettings(){
       <label>Icon</label><div class="emojis" id="sIcons">${emojiPicker(draft.icon)}</div>
       <label>Color</label><div class="swatches" id="sColors">${swatches(draft.color)}</div>
       <label for="sCats">Categories</label><div><textarea class="inp" id="sCats" rows="5">${esc((m.categories||[]).join("\n"))}</textarea><div class="hint">One per line. New items go into the first one.</div></div>
-      <label for="sPeople">People & agents</label><div><input class="inp" id="sPeople" value="${esc((m.people||[]).join(", "))}"><div class="hint">Comma-separated; these are the owners you can assign. Agents sign as their name (e.g. claude, codex).</div></div>
+      <label for="sPeople">People & agents</label><div><input class="inp" id="sPeople" value="${esc((m.people||[]).join(", "))}"><div class="hint">Comma-separated; these are the owners you can assign and the handles you can tag in a note (<code>@claude</code>). Agents sign as their name (e.g. claude, codex) and find what tags them with <code>bb inbox</code> or <code>bb mentions</code>.</div></div>
       ${ACCT.accounts.length?`<label for="sMembers">Shared with</label><div>${ownsProject(m)
-        ?`<input class="inp" id="sMembers" value="${esc((m.members||[]).join(", "))}" placeholder="nobody"><div class="hint">Accounts that can open and edit this project, comma-separated (${esc(ACCT.accounts.filter(a=>a!==ACCT.user).join(", ")||"no other accounts yet")}). They also see the papers tagged with it.</div>`
+        ?`<div class="pills" id="sMembers">${memberChoices(m).map(u=>`<button type="button" class="pill ${(m.members||[]).includes(u.name)?"on":""}" data-mem="${esc(u.name)}">${ownerDot(u.name)}${esc(u.display||u.name)}${u.display?` <span class="muted">@${esc(u.name)}</span>`:""}</button>`).join("")||`<span class="muted" style="padding-top:8px">No other accounts yet${ACCT.admin?`: <a href="#/accounts">add one</a>`:""}.</span>`}</div><div class="hint">Accounts that can open and edit this project; click to share or unshare, then save. They also see the papers tagged with it.</div>`
         :`<div style="padding-top:6px">Shared with you by <b>${esc(m.owner||"the admin workspace")}</b>${(m.members||[]).length>1?` (also ${esc(m.members.filter(x=>x!==ACCT.user).join(", "))})`:""}</div>`}</div>`:""}
       <label></label><div><button class="btn primary" id="sSave">${ic("check","sm")}Save changes</button></div>
     </div></div>
@@ -2332,11 +2413,13 @@ function pickerClick(e,root,state,onchange){
 function pickerInput(e,root,state,onchange){
   if(e.target.matches("[data-emoji-custom]") && e.target.value.trim()){state.icon=e.target.value.trim();root.querySelectorAll("[data-emoji]").forEach(b=>b.classList.remove("on"));onchange&&onchange()}
 }
+const memberChoices = m => ACCT.people.filter(u=>u.name!==ACCT.user&&!u.disabled&&!(u.admin&&!m.owner)&&u.name!==m.owner);
 $("#tab-settings").addEventListener("click",async e=>{
   pickerClick(e,$("#tab-settings"),draft);
+  const mb=e.target.closest("[data-mem]"); if(mb){ mb.classList.toggle("on"); return }
   if(e.target.closest("#sSave")){
     const f={title:$("#sTitle").value,description:$("#sDesc").value,icon:draft.icon,color:draft.color,categories:$("#sCats").value,people:$("#sPeople").value};
-    if($("#sMembers")) f.members=$("#sMembers").value;
+    if($("#sMembers")) f.members=[...document.querySelectorAll("#sMembers [data-mem].on")].map(b=>b.dataset.mem).concat((S.meta.members||[]).filter(x=>!memberChoices(S.meta).some(u=>u.name===x)));
     document.activeElement.blur(); await api({op:"meta",fields:f}); toast("Project saved");
   }
   if(e.target.closest("#sArchive")){ const a=!S.meta.archived; await api({op:"meta",fields:{archived:a}}); toast(a?"Archived":"Unarchived","archive"); }
@@ -2405,7 +2488,7 @@ function closeDrawer(silent){openId=null;$("#drawer").classList.remove("on");$("
   if(pendingRefresh){pendingRefresh=false;refresh()}}
 function notesHTML(it,keepNote){
   return `<div class="sec"><h5>${ic("msg","sm")}Notes & conversation (${(it.notes||[]).length})</h5>
-        ${(it.notes||[]).map(n=>`<div class="note" style="--oc:${ownerColor(n.who)}"><div class="h">${ownerDot(n.who)}<b>${esc(n.who)}</b> · ${ago(n.at)}</div><div class="x md">${md(n.text)}</div></div>`).join("")}
+        ${(it.notes||[]).map(n=>`<div class="note" data-at="${esc(n.at)}" style="--oc:${ownerColor(n.who)}"><div class="h">${ownerDot(n.who)}<b title="${esc(n.who)}">${esc(whoName(n.who))}</b> · ${ago(n.at)}</div><div class="x md">${md(n.text)}</div></div>`).join("")}
         <textarea class="field" id="noteInput" rows="3" placeholder="Your thoughts, a decision, or a request for an agent…  (⌘↵ to post)">${esc(keepNote)}</textarea>
         <div class="right">${micBtn("noteInput")}<button class="btn primary small" id="notePost">${ic("msg","sm")}Post note</button></div>
       </div>`;
@@ -2461,11 +2544,18 @@ const findRec = id => S.items.find(i=>i.id===id) || exps().find(x=>x.id===id) ||
 function keepPlace(key,draw){
   const D=$("#drawer"), same=D.classList.contains("on")&&D.dataset.key===key, top=D.querySelector(".dbody")?.scrollTop||0, n=D.querySelectorAll(".note").length;
   draw(); D.dataset.key=key;
-  const b=D.querySelector(".dbody"); if(!same||!b) return;
+  const b=D.querySelector(".dbody"); if(!b) return;
+  if(openKind==="rec"&&cur) markSeen(cur,openId);
+  if(focusNote&&focusNote.key===key){ const at=focusNote.at; focusNote=null;
+    const el=[...D.querySelectorAll(".note")].find(e=>e.dataset.at===at);
+    if(el){ requestAnimationFrame(()=>{ el.scrollIntoView({block:"center",behavior:"auto"}); el.classList.add("focus"); setTimeout(()=>el.classList.remove("focus"),2400);
+      anim(el,{backgroundColor:cssv("--tint")},{duration:2000,easing:"ease-out"}) }); return } }
+  if(!same) return;
   if(!b.scrollTop) b.scrollTop=top;   // unless the panel scrolled itself (a draft jumping to a section)
   const notes=[...D.querySelectorAll(".note")].slice(n); if(!notes.length) return;
   notes[0].scrollIntoView({block:"nearest",behavior:still.matches?"auto":"smooth"});
   notes.forEach(e=>anim(e,{backgroundColor:cssv("--tint")},{duration:1800,easing:"ease-out"})) }
+let focusNote=null;   // {key, at}: the note a notification points at, shown when its panel opens
 function renderDrawer(id){ keepPlace("rec:"+id,()=>drawRec(id)) }
 function drawRec(id){
   const D=$("#drawer");
@@ -2586,8 +2676,10 @@ function insertTranscript(target,text){
 $("#voiceFile").onchange=e=>{const f=e.target.files[0]; if(f) sendAudio(f,e.target.dataset.target)};
 fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(c=>{document.body.classList.toggle("voice",!!c.voice);httpsPort=c.https_port||0;
   $("#logoutBtn").hidden=!c.session;
-  ACCT={user:c.user||"me", admin:c.admin!==false, accounts:c.accounts||[]};
-  if(ACCT.accounts.length){ const u=$("#userChip"); u.innerHTML=`${ownerDot(ACCT.user)}${esc(ACCT.user)}`; u.hidden=false; if(view==="project"&&S&&curTab()==="settings") renderSettings() }
+  ACCT={user:c.user||"me", signer:c.signer||"me", admin:c.admin!==false, accounts:c.accounts||[], people:c.people||[], display:c.display||c.user||"me", session:!!c.session};
+  $("#acctNavT").textContent=ACCT.admin&&ACCT.accounts.length?"Accounts":"Account";
+  if(ACCT.accounts.length){ const u=$("#userChip"); u.innerHTML=`${ownerDot(ACCT.user)}${esc(ACCT.display)}`; u.hidden=false; if(view==="project"&&S&&curTab()==="settings") renderSettings() }
+  if(view==="accounts") renderAccounts();
   chatOn=!!c.chat; $("#chatTabBtn").style.display=chatOn?"":"none"; document.body.classList.toggle("chaton",chatOn); if(chatOn&&view==="library") renderLibrary()}).catch(()=>{});
 
 /* ---------- images in text: pick, paste or drop; each becomes a project file, shown with ![](F12) ---------- */
@@ -2905,7 +2997,7 @@ function renderGrep(){
 /* paper drawer */
 function openPaper(id,push=true){
   if(!findPaper(id)){ toast("No such paper: "+id,"alert"); return }
-  openId=id; openKind="paper"; renderPaperDrawer();
+  openId=id; openKind="paper"; renderLibDrawer();
   if(!P.length) loadProjects().then(()=>{ if(openId===id&&openKind==="paper") renderPaperDrawer() }).catch(()=>{}); showDrawer();
   if(push && view==="library") history.replaceState(null,"",`#/library/${id}`);
 }
@@ -3362,7 +3454,7 @@ async function newIdea(proj){
 }
 function openIdea(id,push=true){
   if(!findIdea(id)){ toast("No such idea: "+id,"alert"); return }
-  openId=id; openKind="idea"; renderIdeaDrawer(); showDrawer();
+  openId=id; openKind="idea"; renderLibDrawer(); showDrawer();
   if(!P.length) loadProjects().then(()=>{ if(openId===id&&openKind==="idea") renderIdeaDrawer() }).catch(()=>{});
   if(push && view==="library") history.replaceState(null,"",`#/library/${id}`);
 }
@@ -3668,7 +3760,7 @@ async function newTopic(parent){
 }
 function openTopic(id){
   if(!findTopic(id)) return;
-  openId=id; openKind="topic"; renderTopicDrawer(); showDrawer();
+  openId=id; openKind="topic"; renderLibDrawer(); showDrawer();
 }
 function renderTopicDrawer(){
   const t=findTopic(openId); if(!t){ closeDrawer(); return }
@@ -3705,6 +3797,201 @@ function topicDrawerClick(e){
   if(e.target.closest("[data-topdel]")){ const n=tPapers(t.id).length, k=topics().filter(x=>x.parent===t.id).length;
     if(confirm(`Delete topic ${t.id} “${t.title}”?${k?` Its ${k} subtopic${k===1?"":"s"} move up a level.`:""}${n?` Papers keep their other topics.`:""}`)){ const id=t.id; closeDrawer(); libApi({op:"topic_delete",id}) } }
 }
+
+/* ---------- notifications: new notes, replies and @mentions of you, from /api/notifications ---------- */
+let NT={items:[],unread:0,level:"all",version:""}, ntKnown=null;
+const WHY={mention:"mentioned you",reply:"replied",yours:"commented on yours",new:"commented"};
+const LEVELS=[["all","All activity"],["involved","Replies & mentions"],["mentions","Only mentions"]];
+const deskOK = () => "Notification" in window && Notification.permission==="granted" && !!ui.desk;
+async function pollNotes(){
+  try{
+    const j=await http(`/api/notifications?limit=40${NT.version?`&v=${encodeURIComponent(NT.version)}`:""}`); if(j.same) return;
+    const fresh=ntKnown?j.items.filter(x=>x.unread&&!ntKnown.has(x.key)):[];
+    ntKnown=new Set(j.items.map(x=>x.key)); NT=j;
+    if(openId&&openKind==="rec"&&cur&&!document.hidden) markSeen(cur,openId,true);   // what you're looking at is read
+    renderBell(); announce(fresh.filter(x=>x.unread));
+  }catch(e){}
+}
+function markSeen(slug,id,quiet){
+  const ks=NT.items.filter(x=>x.unread&&x.slug===slug&&x.id===id).map(x=>x.key); if(!ks.length) return;
+  NT.items.forEach(x=>{ if(ks.includes(x.key)) x.unread=false }); NT.unread=Math.max(0,NT.unread-ks.length);
+  http("/api/notifications",{op:"read",keys:ks}).catch(()=>{}); if(!quiet) renderBell() }
+function syncTitle(){ const t=document.title.replace(/^\(\d+\+?\) /,""), want=NT.unread?`(${NT.unread>99?"99+":NT.unread}) ${t}`:t; if(document.title!==want) document.title=want }
+new MutationObserver(syncTitle).observe(document.querySelector("title"),{childList:true});
+function renderBell(){
+  const n=NT.unread, b=$("#bellN"); b.hidden=!n; b.textContent=n>99?"99+":n;
+  $("#bellBtn").title=n?`${n} unread notification${n>1?"s":""}`:"Notifications"; syncTitle();
+  try{ n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.() }catch(e){}
+  if($("#nPanel").classList.contains("on")) renderNPanel() }
+const nWhat = x => x.kind==="thought"?(x.reason==="mention"?"mentioned you in a thought":"added a thought"):WHY[x.reason];
+function renderNPanel(){
+  const P_=$("#nPanel"), keep=P_.querySelector(".nlist")?.scrollTop||0;
+  const desk="Notification" in window?(Notification.permission==="denied"?`<span>Desktop alerts are blocked in this browser</span>`
+    :`<button class="ghost" data-ndesk>${ic("bell","sm")}${deskOK()?"Desktop alerts on":"Turn on desktop alerts"}</button>`):"<span></span>";
+  P_.innerHTML=`<div class="nhead"><h3>Notifications</h3>
+      <select class="sel" id="nLevel" title="What counts">${LEVELS.map(([k,l])=>`<option value="${k}" ${NT.level===k?"selected":""}>${l}</option>`).join("")}</select>
+      <button class="iconbtn" data-nall title="Mark all as read" aria-label="Mark all as read" ${NT.unread?"":"disabled"}>${ic("check","sm")}</button></div>
+    <div class="nlist">${NT.items.length?NT.items.map(x=>`<button class="nitem ${x.unread?"un":""}" data-nkey="${esc(x.key)}">${ownerDot(x.who)}
+        <div class="nb"><div class="nt"><b>${esc(whoName(x.who))}</b> ${nWhat(x)}${x.kind==="note"?` on <b>${esc(x.id)}</b> ${esc(x.title.slice(0,70))}`:""}</div>
+          <div class="nx">${mdInline(noImg(x.text).replace(/\s+/g," ").slice(0,220))}</div>
+          <div class="nw">${x.reason==="mention"?`<span class="why mention">@you</span>`:x.reason==="reply"?`<span class="why">reply</span>`:""}<span>${esc(x.icon||"")} ${esc(x.project)}</span>·<span>${ago(x.at)}</span></div></div></button>`).join("")
+      :`<div class="nempty">${ic("done")}You're all caught up.<br>New notes, replies and @mentions show up here.</div>`}</div>
+    <div class="nfoot">${desk}<a href="#/accounts" data-nclose>Settings</a></div>`;
+  P_.querySelector(".nlist").scrollTop=keep }
+function openNPanel(on){ const P_=$("#nPanel"); on=on??!P_.classList.contains("on"); P_.classList.toggle("on",on); $("#bellBtn").setAttribute("aria-expanded",on);
+  if(on){ renderNPanel(); anim(P_,{opacity:0,transform:"translateY(-6px) scale(.98)"},SPRING) } }
+$("#bellBtn").onclick=e=>{ e.stopPropagation(); openNPanel() };
+document.addEventListener("click",e=>{ if(!e.target.closest("#bellWrap")) $("#nPanel").classList.remove("on") });
+$("#nPanel").addEventListener("change",e=>{ if(e.target.id==="nLevel") http("/api/notifications",{op:"level",level:e.target.value}).then(()=>{NT.version="";return pollNotes()}).catch(er=>toast(er.message,"alert")) });
+$("#nPanel").addEventListener("click",async e=>{
+  if(e.target.closest("[data-nclose]")) return openNPanel(false);
+  if(e.target.closest("[data-nall]")){ NT.items.forEach(x=>x.unread=false); NT.unread=0; renderBell(); http("/api/notifications",{op:"read_all"}).catch(er=>toast(er.message,"alert")); return }
+  if(e.target.closest("[data-ndesk]")){ await deskToggle(); renderNPanel(); return }
+  const b=e.target.closest("[data-nkey]"); if(!b) return; const x=NT.items.find(n=>n.key===b.dataset.nkey); if(x){ openNPanel(false); openNotif(x) } });
+async function deskToggle(){
+  if(deskOK()){ ui.desk=false; persist(); toast("Desktop alerts off","bell"); return }
+  if(Notification.permission!=="granted" && await Notification.requestPermission()!=="granted"){ toast("The browser didn't allow notifications","alert"); return }
+  ui.desk=true; persist(); toast("Desktop alerts on","bell") }
+function openNotif(x){
+  if(x.unread){ x.unread=false; NT.unread=Math.max(0,NT.unread-1); http("/api/notifications",{op:"read",keys:[x.key]}).catch(()=>{}); renderBell() }
+  if(x.slug==="library"){ focusNote={key:({P:"paper",I:"idea",C:"topic"}[x.id[0]])+":"+x.id, at:x.at}; go("#/library/"+x.id); return }
+  if(x.kind==="note") focusNote={key:"rec:"+x.id, at:x.at};
+  const tab=x.kind==="thought"?"thoughts":(ui.tab[x.slug]&&!["settings","activity"].includes(ui.tab[x.slug])?ui.tab[x.slug]:"focus");
+  const h=`#/${encodeURIComponent(x.slug)}/${tab}/${x.id}`;
+  if(cur===x.slug&&view==="project"&&openId===x.id&&findRec(x.id)) renderDrawer(x.id); else go(h) }
+function announce(fresh){
+  if(!fresh.length) return;
+  anim($("#bellBtn .ic"),{transform:"rotate(-18deg) scale(1.15)"},SPRING);
+  const x=fresh[0], more=fresh.length>1?` (+${fresh.length-1} more)`:"";
+  if(!document.hidden) toast(`${whoName(x.who)} ${nWhat(x)}: ${noImg(x.text).replace(/\s+/g," ").slice(0,70)}${more}`, x.reason==="mention"?"at":"msg");
+  if(deskOK() && (document.hidden||!document.hasFocus())) fresh.slice(0,3).forEach(n=>{
+    try{ const d=new Notification(`${whoName(n.who)} ${nWhat(n)} · ${n.project}`,{body:(n.kind==="note"?`${n.id} ${n.title}\n`:"")+noImg(n.text).slice(0,180),tag:n.key,icon:"/static/icon-192.png"});
+      d.onclick=()=>{ window.focus(); d.close(); openNotif(n) } }catch(e){} }) }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) pollNotes() });
+pollNotes(); setInterval(pollNotes,5000);
+
+/* ---------- typing @ in a text box: pick a person or an agent ---------- */
+function handleList(){
+  const out=new Map(), add=(h,label,kind)=>{ h=String(h||"").toLowerCase(); if(h&&/^[a-z][\w.-]*$/.test(h)&&!out.has(h)) out.set(h,{h,label:label||"",kind}) };
+  const acct=n=>ACCT.people.find(u=>u.name===n);
+  if(view==="project"&&S){ const m=S.meta;
+    (m.people||[]).forEach(p=>add(p,acct(p)?.display||(p==="me"?"the project's owner":""),acct(p)||p==="me"?"person":"agent"));
+    (m.members||[]).forEach(p=>add(p,acct(p)?.display,"person"));
+    if(m.owner) add(m.owner,acct(m.owner)?.display,"person");
+    else ACCT.people.filter(u=>u.admin&&!u.disabled).forEach(u=>add(u.name,u.display,"person"));
+  } else { ["me","claude","codex"].forEach(p=>add(p,p==="me"?"you":"",p==="me"?"person":"agent")); ACCT.people.filter(u=>!u.disabled).forEach(u=>add(u.name,u.display,"person")) }
+  add("everyone","everyone on this project","group");
+  return [...out.values()] }
+const mp=$("#mpop"); let mpS=null;   // {ta, start, list, sel}
+function mentionAt(ta){
+  if(!ta||ta.tagName!=="TEXTAREA"||ta.selectionStart!==ta.selectionEnd) return null;
+  const m=ta.value.slice(0,ta.selectionStart).match(/(^|[^\w@./`])@([A-Za-z0-9_.-]{0,32})$/);
+  return m?{start:ta.selectionStart-m[2].length-1,q:m[2].toLowerCase()}:null }
+function caretXY(ta){
+  const cs=getComputedStyle(ta), d=document.createElement("div"), sp=document.createElement("span");
+  for(const k of ["boxSizing","width","fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","paddingTop","paddingLeft","paddingRight","paddingBottom","borderTopWidth","borderLeftWidth","borderRightWidth","borderBottomWidth","tabSize"]) d.style[k]=cs[k];
+  Object.assign(d.style,{position:"absolute",visibility:"hidden",whiteSpace:"pre-wrap",overflowWrap:"break-word",top:"0",left:"-9999px"});
+  d.textContent=ta.value.slice(0,ta.selectionStart); sp.textContent="\u200b"; d.appendChild(sp); document.body.appendChild(d);
+  const r=ta.getBoundingClientRect(), lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.45;
+  const xy={x:r.left+sp.offsetLeft-ta.scrollLeft, y:r.top+sp.offsetTop-ta.scrollTop+lh}; d.remove(); return xy }
+function mpClose(){ mpS=null; mp.classList.remove("on") }
+function mpRender(){
+  mp.innerHTML=`<div class="hd">Tag someone</div>`+mpS.list.map((x,i)=>`<button type="button" class="${i===mpS.sel?"on":""}" data-mh="${esc(x.h)}">${x.kind==="group"?`<span class="owner" style="background:var(--ink3)">${ic("users","sm")}</span>`:ownerDot(x.h)}<span><b>@${esc(x.h)}</b>${x.label?` <span class="muted">${esc(x.label)}</span>`:""}</span><span class="k">${x.kind}</span></button>`).join("") }
+function mpUpdate(ta){
+  const c=mentionAt(ta); if(!c) return mpClose();
+  const list=handleList().filter(x=>x.h.startsWith(c.q)||x.label.toLowerCase().split(/\s+/).some(w=>w.startsWith(c.q))).slice(0,8);
+  if(!list.length) return mpClose();
+  const sel=mpS&&mpS.ta===ta?Math.min(mpS.sel,list.length-1):0;
+  mpS={ta,start:c.start,list,sel}; mpRender(); mp.classList.add("on");
+  const {x,y}=caretXY(ta), w=mp.offsetWidth, h=mp.offsetHeight;
+  mp.style.left=Math.max(8,Math.min(x-12,innerWidth-w-8))+"px"; mp.style.top=(y+6+h>innerHeight-8?y-h-28:y+6)+"px" }
+function mpPick(h){
+  const {ta,start}=mpS, end=ta.selectionStart, ins="@"+h+" ";
+  ta.value=ta.value.slice(0,start)+ins+ta.value.slice(end); ta.selectionStart=ta.selectionEnd=start+ins.length;
+  mpClose(); ta.focus(); ta.dispatchEvent(new Event("input",{bubbles:true})) }
+document.addEventListener("input",e=>{ if(e.target.tagName==="TEXTAREA") mpUpdate(e.target) });
+document.addEventListener("keydown",e=>{
+  if(!mpS||e.target!==mpS.ta) return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); mpS.sel=(mpS.sel+(e.key==="ArrowDown"?1:-1)+mpS.list.length)%mpS.list.length; mpRender() }
+  else if((e.key==="Enter"&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey)||e.key==="Tab"){ e.preventDefault(); e.stopImmediatePropagation(); mpPick(mpS.list[mpS.sel].h) }
+  else if(e.key==="Escape"){ e.preventDefault(); e.stopImmediatePropagation(); mpClose() }
+},true);
+document.addEventListener("click",e=>{ if(mpS&&e.target!==mpS.ta&&!mp.contains(e.target)) mpClose() });
+document.addEventListener("selectionchange",()=>{ if(mpS&&document.activeElement===mpS.ta&&!mentionAt(mpS.ta)) mpClose() });
+mp.addEventListener("mousedown",e=>{ e.preventDefault(); const b=e.target.closest("[data-mh]"); if(b) mpPick(b.dataset.mh) });
+addEventListener("scroll",()=>mpS&&mpClose(),true);
+
+/* ---------- accounts: your own, and (admins) everyone's ---------- */
+let AC=null;
+async function renderAccounts(){
+  document.title="Accounts · brainboard";
+  try{ AC=await http("/api/accounts") }catch(e){ $("#acctBody").innerHTML=`<div class="card" style="padding:20px">${esc(e.message)}</div>`; return }
+  if(view!=="accounts") return;
+  const mine=AC.accounts.find(u=>u.name===AC.me), legacy=!mine, admin=AC.admin;
+  $("#acctH").textContent=admin&&AC.accounts.length?"Accounts":"Account";
+  $("#acctSub").textContent=admin?"Your account, and who else can sign in to this board":"Your name, password and notifications";
+  const lvl=LEVELS.map(([k,l])=>`<option value="${k}" ${NT.level===k?"selected":""}>${l}</option>`).join("");
+  const desk="Notification" in window?(Notification.permission==="denied"?`<span class="muted">Blocked in this browser's site settings</span>`:`<button class="btn small" data-ndesk2>${ic("bell","sm")}${deskOK()?"Turn off":"Turn on"}</button>`):`<span class="muted">This browser has no notifications</span>`;
+  const you=`<div class="card"><h2>${ic("user","sm")}You</h2><div class="form">
+      <label>Signed in as</label><div style="display:flex;gap:10px;align-items:center;padding-top:6px">${ownerDot(ACCT.signer)}<b>${esc(legacy?"admin (shared password)":AC.me)}</b>${admin?`<span class="role admin">Admin</span>`:`<span class="role">Member</span>`}
+        <span class="muted" style="font-size:12.5px">your notes are signed <code>${esc(ACCT.signer)}</code>, tag you with <code>@${esc(ACCT.signer)}</code>${ACCT.signer!==AC.me&&!legacy?` or <code>@${esc(AC.me)}</code>`:""}</span></div>
+      ${legacy?`<label></label><div class="hint" style="margin:0">${AC.auth?"You signed in with the server's shared password, which has no profile or password to change here. Add an admin account for yourself below and sign in with it.":"Sign-in is off on this board (no password, no accounts). Add an admin account below to turn it on."}</div>`:`
+      <label for="aDisp">Display name</label><div style="display:flex;gap:8px"><input class="inp" id="aDisp" maxlength="60" value="${esc(mine.display||"")}" placeholder="${esc(AC.me)}"><button class="btn" data-asave>Save</button></div>
+      <label>Password</label><div style="display:grid;gap:8px;max-width:360px"><input class="inp" type="password" id="aCur" placeholder="Current password" autocomplete="current-password">
+        <input class="inp" type="password" id="aNew" placeholder="New password (8+ characters)" autocomplete="new-password"><input class="inp" type="password" id="aNew2" placeholder="New password again" autocomplete="new-password">
+        <div><button class="btn" data-apw>${ic("check","sm")}Change password</button></div></div>`}
+      <label for="aLevel">Notifications</label><div><select class="sel" id="aLevel">${lvl}</select><div class="hint">What the bell counts: every new note and reply in your projects, only replies to you and notes on what you own (plus mentions), or only @mentions.</div></div>
+      <label>Desktop alerts</label><div style="padding-top:2px">${desk}<div class="hint">Shown by this browser while brainboard is open in the background.</div></div>
+      ${ACCT.session?`<label></label><div><button class="btn" data-alogout>${ic("logout","sm")}Sign out</button></div>`:""}
+    </div></div>`;
+  const row=u=>`<tr class="${u.disabled?"off":""}"><td><div class="who">${ownerDot(u.name)}<div><b>${esc(u.display||u.name)}</b><small>@${esc(u.name)}${u.name===AC.me?" · you":""}</small></div></div></td>
+      <td>${u.admin?`<span class="role admin">Admin</span>`:`<span class="role">Member</span>`} ${u.disabled?`<span class="role off">Disabled</span>`:""}</td>
+      <td class="muted">${u.admin?"shared":u.projects||0}</td><td class="muted">${esc((u.created||"").slice(0,10))}</td>
+      <td><div class="acts">${u.name===AC.me?"":`
+        <button class="ghost" data-aact="rename" data-u="${esc(u.name)}" title="Change the display name">Rename</button>
+        <button class="ghost" data-aact="reset" data-u="${esc(u.name)}" title="Set a new password">Password</button>
+        <button class="ghost" data-aact="role" data-u="${esc(u.name)}">${u.admin?"Make member":"Make admin"}</button>
+        <button class="ghost" data-aact="disable" data-u="${esc(u.name)}">${u.disabled?"Enable":"Disable"}</button>
+        <button class="ghost danger" data-aact="delete" data-u="${esc(u.name)}" title="Remove the account">${ic("trash","sm")}</button>`}</div></td></tr>`;
+  const people=admin?`<div class="card"><h2>${ic("users","sm")}Accounts <span class="muted" style="font-weight:400;font-size:14px">${AC.accounts.length||""}</span></h2>
+      ${AC.accounts.length?`<table class="utable"><thead><tr><th>Account</th><th>Role</th><th>Projects</th><th>Since</th><th></th></tr></thead><tbody>${AC.accounts.map(row).join("")}</tbody></table>`
+        :`<p class="muted" style="margin:0">No accounts yet: everyone uses ${AC.auth?"the shared password":"this board without signing in"}. ${AC.auth?"":"The first account must be an admin; once it exists, everyone signs in, and this browser stays signed in as it."}</p>`}
+      <div class="hint" style="margin-top:10px">Admins share the original workspace and manage accounts. Members get a workspace of their own; share a project with them from its Settings.</div>
+      <div class="addform"><label>Username<input class="inp" id="nuName" placeholder="alice" autocomplete="off" spellcheck="false"></label>
+        <label>Display name<input class="inp" id="nuDisp" placeholder="Alice Martin" autocomplete="off"></label>
+        <label>Password<input class="inp" id="nuPw" placeholder="8+ characters" autocomplete="new-password"></label>
+        <label class="chk"><input type="checkbox" id="nuAdmin" ${AC.accounts.length||AC.auth?"":"checked disabled"}> Admin</label>
+        <button class="btn primary" data-anew>${ic("plus","sm")}Add account</button></div></div>`
+    :`<div class="card"><h2>${ic("users","sm")}People on this board</h2><div class="srcs">${AC.accounts.map(u=>`<span class="chip tag" style="font-size:13px;padding:4px 10px">${ownerDot(u.name)} ${esc(u.display||u.name)} <span class="muted">@${esc(u.name)}</span></span>`).join("")||"Just you."}</div>
+      <div class="hint" style="margin-top:8px">Share one of your projects with someone from its Settings; tag them in a note with their @handle.</div></div>`;
+  const agents=`<div class="card"><h2>${ic("bot","sm")}Agents</h2><p style="margin:0">Agents aren't accounts: they're handles in a project's People &amp; agents (its Settings). Tag one in a note, <code>@claude can you check this?</code>, and it sees it with <code>bb inbox</code> or, across every project, <code>bb mentions</code>; when it answers, you get a notification. Agents tag each other the same way.</p></div>`;
+  $("#acctBody").innerHTML=you+people+agents;
+}
+$("#acctBody").addEventListener("change",e=>{ if(e.target.id==="aLevel") http("/api/notifications",{op:"level",level:e.target.value}).then(()=>{NT.version="";pollNotes();toast("Saved","bell")}).catch(er=>toast(er.message,"alert")) });
+$("#acctBody").addEventListener("click",async e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  const call=async(url,body,msg)=>{ try{ const j=await http(url,body); if(msg) toast(msg); return j||true }catch(er){ toast(er.message,"alert"); return null } };
+  if(t.matches("[data-ndesk2]")){ await deskToggle(); renderAccounts(); return }
+  if(t.matches("[data-alogout]")){ $("#logoutBtn").click(); return }
+  if(t.matches("[data-asave]")){ if(await call("/api/me",{op:"profile",display:$("#aDisp").value},"Name saved")){ ACCT.display=$("#aDisp").value.trim()||ACCT.user; $("#userChip").innerHTML=`${ownerDot(ACCT.user)}${esc(ACCT.display)}`; refreshPeople() } return }
+  if(t.matches("[data-apw]")){ if($("#aNew").value!==$("#aNew2").value) return toast("The new passwords don't match","alert");
+    if(await call("/api/me",{op:"password",current:$("#aCur").value,password:$("#aNew").value},"Password changed")) ["#aCur","#aNew","#aNew2"].forEach(s=>$(s).value=""); return }
+  if(t.matches("[data-anew]")){
+    const j=await call("/api/accounts",{op:"create",name:$("#nuName").value,display:$("#nuDisp").value,password:$("#nuPw").value,admin:$("#nuAdmin").checked});
+    if(!j) return; toast(`Added ${j.name}`,"user"); if(j.signed_in) return location.reload(); refreshPeople(); renderAccounts(); return }
+  const u=t.dataset.u, act=t.dataset.aact, acc=AC&&AC.accounts.find(x=>x.name===u); if(!act||!acc) return;
+  let ok=null;
+  if(act==="rename"){ const d=await ask(`Display name for ${u}`,{value:acc.display||"",ok:"Save"}); if(d===null) return; ok=await call("/api/accounts",{op:"update",name:u,fields:{display:d}},"Saved") }
+  if(act==="reset"){ const pw=await ask(`New password for ${u} (8+ characters; tell them yourself)`,{ok:"Set password"}); if(!pw) return; ok=await call("/api/accounts",{op:"password",name:u,password:pw},`Password set for ${u}; their browsers are signed out`) }
+  if(act==="role") ok=await call("/api/accounts",{op:"update",name:u,fields:{admin:!acc.admin}},acc.admin?`${u} is a member now`:`${u} is an admin now`);
+  if(act==="disable") ok=await call("/api/accounts",{op:"update",name:u,fields:{disabled:!acc.disabled}},acc.disabled?`${u} can sign in again`:`${u} can't sign in any more`);
+  if(act==="delete"){
+    if(await ask(`Type “${u}” to remove this account`,{ok:"Remove account"})!==u) return;
+    const transfer=!acc.admin&&acc.projects>0&&confirm(`${u} owns ${acc.projects} project(s). Move them, and ${u}'s papers and ideas, to the admin workspace?\n\nOK = move them · Cancel = leave them on disk (they come back if the account is re-created)`);
+    const j=await call("/api/accounts",{op:"delete",name:u,transfer}); if(j){ toast(`Removed ${u}`+(j.moved?`; ${j.moved} project(s) moved to you`:""),"trash"); ok=true; loadProjects().then(()=>renderShell()).catch(()=>{}) } }
+  if(ok){ refreshPeople(); renderAccounts() }
+});
+function refreshPeople(){ fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(c=>{ ACCT.people=c.people||[]; ACCT.accounts=c.accounts||[]; $("#acctNavT").textContent=ACCT.admin&&ACCT.accounts.length?"Accounts":"Account" }).catch(()=>{}) }
 
 window.addEventListener("hashchange",route);
 route();

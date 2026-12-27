@@ -9,6 +9,7 @@ wrapper, see `./install-skill.sh --help`). The full agent instructions are in [s
 python3 brainboard/cli.py projects            # pick the project; * marks the current default
 python3 brainboard/cli.py -p SLUG context     # the whole project as Markdown (files, papers, ideas included)
 python3 brainboard/cli.py -p SLUG inbox       # notes by others after your last note, per item + open thoughts
+python3 brainboard/cli.py mentions            # notes in any project that tag @you (your --who) and wait for an answer
 python3 brainboard/cli.py -p SLUG next        # needs-decision, then doing, then highest-priority todo
 python3 brainboard/cli.py -p SLUG show E01    # full item incl. notes thread
 ```
@@ -18,6 +19,8 @@ Read open thoughts: project-specific rules (e.g. changelog conventions) live on 
 - Claim the item: `set E05 status=doing owner=claude`. Sign with `--who <name>` or `BRAINBOARD_WHO`.
 - Report progress honestly: `set E05 progress=50`. Progress 100 marks it done.
 - Put findings, questions and what you changed (file:line) in notes: `note E05 "…"`.
+- Tag people and agents by handle in notes and thoughts: `note E05 "@codex please review"`, `@me` for the person.
+  `inbox` always shows notes that tag you; `mentions` lists them across every project. Tagged people get an in-app notification.
 - If it needs the person's call, set `status=decide` and lay out the options in a note. Don't decide for them.
 - Need what the project already knows? `search "question"` ranks its files, items, experiments, thoughts, papers
   and ideas; read a file with `file-text F03 --pages 2` (or `--lines 100-160`). Add files with `file-add PATH --desc …`,
