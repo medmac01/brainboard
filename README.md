@@ -153,6 +153,11 @@ python3 brainboard/cli.py export ~/bb-json       # everything as JSON files agai
 python3 brainboard/cli.py import-project FILE    # bring back a project from an export or from trash/
 python3 brainboard/cli.py reindex [--full]       # the search index (the server keeps it in step by itself)
 ```
+Nightly backups: `deploy/deploy.sh` installs `brainboard-backup.timer` (03:30), which runs `deploy/backup.sh`: a checked,
+compressed snapshot of the database plus a hard-linked copy of the rest of the home (unchanged files take no extra
+space), in `~/backups/nightly/<date>/`, keeping 14 nights. To restore: stop the service, `gunzip -c …/brainboard.db.gz >
+<home>/brainboard.db` (delete `brainboard.db-wal` and `-shm`), copy `…/home/` back over the home, start the service.
+
 Upgrading from the JSON version: on first start the server imports `projects/*.json`, `library/library.json`,
 `library/chats/`, `accounts.json` and `notify/` in one transaction, checks that each reads back identical, and moves
 the originals into `<home>/json-archive-<time>/`; nothing is deleted. A deleted project's JSON goes to `trash/`.

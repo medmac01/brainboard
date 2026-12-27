@@ -1,0 +1,8 @@
+[Unit]
+Description=brainboard nightly backup (database snapshot + files)
+
+[Service]
+Type=oneshot
+ExecStart=%h/apps/brainboard/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle

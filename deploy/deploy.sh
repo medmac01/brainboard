@@ -11,6 +11,7 @@
 # Voice input (optional): BRAINBOARD_ASR_URL=http://127.0.0.1:8010/v1/audio/transcriptions, plus HTTPS so browsers
 #   allow the mic: BRAINBOARD_TLS_PORT=2002 BRAINBOARD_TLS_CERT=… BRAINBOARD_TLS_KEY=…
 #   If ~/miniconda3/envs/qwen3-asr exists, the brainboard-asr unit (asr/server.py) is installed too.
+# A nightly backup is installed too (brainboard-backup.timer, 03:30: deploy/backup.sh into ~/backups/nightly, 14 nights).
 set -euo pipefail
 HOST=medmac@lab.um6pmisc.me; ASR=0
 for a in "$@"; do case "$a" in --asr) ASR=1 ;; -h|--help) sed -n 2,13p "$0"; exit 0 ;; *) HOST=$a ;; esac; done
@@ -23,7 +24,8 @@ grep -qE ' (asr/|deploy/brainboard-asr\.service)' <<<"$changed" && ASR=1
 ssh "$HOST" ASR=$ASR bash -s <<'EOS'
 set -e
 mkdir -p ~/.config/systemd/user && cp ~/apps/brainboard/deploy/brainboard.service ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now brainboard && systemctl --user restart brainboard
+cp ~/apps/brainboard/deploy/brainboard-backup.service ~/apps/brainboard/deploy/brainboard-backup.timer ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now brainboard brainboard-backup.timer && systemctl --user restart brainboard
 sleep 1 && systemctl --user --no-pager status brainboard | head -5
 if [ -d ~/miniconda3/envs/qwen3-asr ]; then
   cp ~/apps/brainboard/deploy/brainboard-asr.service ~/.config/systemd/user/ && systemctl --user daemon-reload
