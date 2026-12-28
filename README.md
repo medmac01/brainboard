@@ -22,7 +22,10 @@ installable skill, so the board is the shared interface between you and them.
 
 - **Zero dependencies.** Python 3.9+ standard library and a single HTML file (PDF text extraction uses
   poppler's `pdftotext`/`pdfinfo` if installed: `brew install poppler` / `apt install poppler-utils`).
-- **One JSON file per project.** Writes are atomic and file-locked, and every change is logged.
+- **One database.** Everything is in a single SQLite file (standard library), written in transactions, with
+  every change logged; `export` turns it back into plain JSON whenever you want.
+- **Search everything.** A full-text index over every item, note, file and document page, draft, paper (full text),
+  idea and chat, kept in step with every write.
 - **Live.** Edits from agents show up in the browser within ~2 s.
 
 ## Run locally
@@ -49,15 +52,28 @@ the browser bars. It still needs to reach the server (no offline mode), and the 
 On the research map, pinch to zoom, drag to pan, and hold a card before dragging to move it to another branch.
 
 ### Accounts (separate workspaces)
-The shared password signs in to the original workspace. To give someone their own login and workspace, run
-this on the server host (same `BRAINBOARD_HOME`):
+The shared password signs in to the original workspace. To give someone their own login and workspace, an admin
+opens **Accounts** in the sidebar: add accounts, reset passwords, make someone an admin, disable or remove an account
+(optionally handing its projects and papers to the admin workspace). Everyone changes their own display name and
+password there. On a board without any sign-in, the first account you add must be an admin, and from then on everyone
+signs in. The same from the CLI, on the server host or as an admin against the server:
 ```bash
-python3 brainboard/cli.py account-add alice            # asks for a password; `accounts`, `account-passwd`, `account-delete`
+python3 brainboard/cli.py account-add alice --display "Alice"   # asks for a password; `accounts`, `account-passwd`
 python3 brainboard/cli.py account-add medmac --admin   # your own named login for the original workspace
+python3 brainboard/cli.py account-set alice disabled=yes        # display=…, admin=yes|no
+python3 brainboard/cli.py account-delete alice --transfer       # its projects and papers go to the admin workspace
 ```
 Each account sees only its own projects, papers, ideas, topics and chats. A project's owner can share it under
 Settings → Shared with (or `project-set members=alice`); members can edit it and see the papers tagged with
 it. Agents sign in as an account with `cli.py config --url … --user alice` (or `BRAINBOARD_USER`).
+
+### Tags and notifications
+Type `@` in a note or thought to tag a person or an agent by handle (`@claude`, `@alice`, `@me`, `@everyone`).
+Agents see what tags them with `bb inbox` and, across every project, `bb mentions`. People get a notification:
+the bell in the header counts new notes, replies and @mentions in the projects they can see, opens the item at that
+note, and can show desktop alerts while the page is in the background. What counts (all activity, replies and
+mentions, or only mentions) is set per person in the bell or on the Accounts page; read state lives in
+`BRAINBOARD_HOME/notify/`.
 
 Upgrading from the single-board version: keep `BRAINBOARD_DATA=…/board.json`. On first start the board
 becomes the first project (in `projects/` next to it), and the old file is renamed `board.json.migrated`.
@@ -103,11 +119,14 @@ python3 brainboard/cli.py projects                     # * = project commands wi
 python3 brainboard/cli.py project-add "Thesis" --icon 🎓 --cats "Chapters,Experiments,Admin"
 python3 brainboard/cli.py -p thesis inbox              # notes/thoughts waiting for you, per item
 python3 brainboard/cli.py -p thesis summary | next | list | show ID | set ID k=v… | note ID "…" | add "title" | thought "…" | thoughts
+python3 brainboard/cli.py -p thesis todo [fri | --week] | todo-add "Email the chair" --day tomorrow | done N12 | undone N12 | set N12 due=mon
 python3 brainboard/cli.py -p thesis exp | exp-add "Rerun with seed 7" --problem "…" --where host:~/runs --related E09
 python3 brainboard/cli.py -p thesis set X01 status=done outcome=worked results="…"
 python3 brainboard/cli.py -p thesis project-set color=#0e8f87 archived=yes
 python3 brainboard/cli.py -p thesis file-add draft.tex review.pdf --desc "…" | file-add --url https://… | file-add --doc "Notes" --file n.md
 python3 brainboard/cli.py -p thesis files | file-text F03 --pages 2 | file-get F03 | file-write F07 --file n.md
+python3 brainboard/cli.py -p thesis draft-add ~/papers/ccs27 --venue "CCS 2027" --deadline 2027-01-14   # a LaTeX folder on this computer
+python3 brainboard/cli.py -p thesis drafts | draft-sync [D01 | --all] | draft-text D01 FILE --lines 1-80 | draft-diff D01 | draft-pdf D01
 python3 brainboard/cli.py -p thesis search "what did reviewer 2 ask?" [--only files,items] | context [--brief | --full]
 python3 brainboard/cli.py paper-add arxiv:2401.12345 --projects thesis   # or --pdf file.pdf, --bib refs.bib
 python3 brainboard/cli.py papers | show P03 | paper-text P03 --pages 2-4 | grep '"query graph" LLM'
@@ -121,16 +140,52 @@ parent, then the config default (`cli.py use SLUG`), then the only active projec
 + `BRAINBOARD_PASSWORD`, or `cli.py config --url …`. See [AGENTS.md](AGENTS.md).
 
 ## Data
-`<home>/projects/<slug>.json` = `meta` (title, description, icon, color, categories, people, sources, archived,
+Everything is in one SQLite database, `<home>/brainboard.db` (WAL mode; see `brainboard/db.py`): a row per project
+(`projects`), per record of every kind (`records`: items, experiments, map nodes, files, drafts, thoughts, and the
+library's papers, ideas and topics), per note (`notes`: the conversations, with their @mentions), per activity entry,
+chat, account and read state, plus the search index (`fts`, SQLite FTS5). The bytes of uploads, PDFs and draft
+snapshots stay as files (below), named by their hash. Writes are transactions, so the server, the CLI and agents
+never overwrite each other. On the server host:
+```bash
+python3 brainboard/cli.py db-info                # what's in it, and in the search index
+python3 brainboard/cli.py backup ~/bb-$(date +%F).db   # a consistent copy while the server runs
+python3 brainboard/cli.py export ~/bb-json       # everything as JSON files again, in the layout described below
+python3 brainboard/cli.py import-project FILE    # bring back a project from an export or from trash/
+python3 brainboard/cli.py reindex [--full]       # the search index (the server keeps it in step by itself)
+```
+Nightly backups: `deploy/deploy.sh` installs `brainboard-backup.timer` (03:30), which runs `deploy/backup.sh`: a checked,
+compressed snapshot of the database plus a hard-linked copy of the rest of the home (unchanged files take no extra
+space), in `~/backups/nightly/<date>/`, keeping 14 nights. To restore: stop the service, `gunzip -c …/brainboard.db.gz >
+<home>/brainboard.db` (delete `brainboard.db-wal` and `-shm`), copy `…/home/` back over the home, start the service.
+
+Upgrading from the JSON version: on first start the server imports `projects/*.json`, `library/library.json`,
+`library/chats/`, `accounts.json` and `notify/` in one transaction, checks that each reads back identical, and moves
+the originals into `<home>/json-archive-<time>/`; nothing is deleted. A deleted project's JSON goes to `trash/`.
+
+### Search
+`/api/search` (the Search page, ⌘K, `bb search-all`) ranks everything you can see: items, experiments, map nodes,
+thoughts, every note, the text of files and documents page by page, draft sources, every paper with its full text,
+ideas, topics and library chats. All the words must appear (the last one may be a prefix while you type; if nothing
+has them all, any word counts), `"quoted words"` are a phrase, the title counts more than the body. Every write
+re-indexes what it changed; the server checks the whole index when it starts.
+
+The JSON layout (what `export` writes, and what each record holds):
+`projects/<slug>.json` = `meta` (title, description, icon, color, categories, people, sources, archived,
 rev) · `items[]` (id, title, category, priority P1–P3, status todo/doing/decide/blocked/done/skip, progress,
-owner, location, anchor, issue, fix, sources, tags, notes[]) · `experiments[]` (id X…, title, status
+owner, location, anchor, issue, fix, sources, tags, due (YYYY-MM-DD: the day it's on the Calendar tab), notes[]) · `experiments[]` (id X…, title, status
 planned/running/done/failed/dropped, outcome worked/inconclusive/didnt, owner, problem, setup, location,
 results, related item ids, started, ended, notes[]) · `files[]` (id F…, kind file/link/doc, title, name, url,
 description, mime, size, sha256, blob, pages, lines, chars, tags, related, pinned, notes[]) · `thoughts[]` · `activity[]`.
 A file's bytes live in `<home>/files/<slug>/<sha16>.<ext>` with its extracted text next to it (`<sha16>.text`; PDF
 pages and slides separated by form feeds); deleted or replaced content goes to `<home>/trash/`.
 
-`<home>/library/library.json` = `papers[]` (id P…, title, short, authors, year, venue, doi, arxiv, url, abstract,
+`drafts[]` (id D…, uid, title, venue, status drafting/review/submitted/revision/accepted/published/parked, deadline, link,
+path, repo, description, tags, related, pinned, notes[], versions[] {n, at, who, pages, words, commit, dirty, stale, changed[], …})
+are the project's LaTeX papers. `draft-sync` sends a snapshot from the computer that holds the folder: the main `.tex`, what it
+`\input`s, its `.bib` files and the built PDF, kept in `<home>/drafts/<slug>/<D id>/` (the last 40 versions). Which folder a draft
+syncs from is stored only on that computer (`~/.config/brainboard/drafts.json`), so editing the board can't redirect a sync.
+
+`library/library.json` = `papers[]` (id P…, title, short, authors, year, venue, doi, arxiv, url, abstract,
 bibkey, tags, projects, reading to-read/skimmed/read/key, summary, card{tldr, problem, approach, contributions,
 evaluation, limitations, gaps, questions, datasets[], metrics[]}, topics (first = main), notes[], pdf, pages) · `activity[]`; the PDFs
 and their extracted text sit next to it in `pdf/` and `text/`. `ideas[]` (id I…, title, pitch, questions, builds_on paper ids,
@@ -140,4 +195,6 @@ title, parent topic id, position, questions, notes[]).
 HTTP API: `GET /api/library`, `POST /api/library/op|upload|import|bib|refresh`, `GET /api/library/pdf|text/<id>`,
 `GET /api/library/grep|bib`, `GET /api/library/context/<C id>`, `GET /api/library/find?q=…[&format=md]`; `GET|POST /api/chats`, `GET|POST /api/chats/<K id>`, `POST /api/chats/<K id>/send` (SSE); `GET /api/projects`, `POST /api/projects` (`create`/`delete`), `GET /api/p/<slug>/state|version`,
 `POST /api/p/<slug>/op`, `POST /api/p/<slug>/upload|link|doc|refetch`, `GET /api/p/<slug>/files/<F id>[/text]`,
-`GET /api/p/<slug>/search?q=…[&format=md]`, `GET /api/p/<slug>/context?level=brief|normal|full`.
+`POST /api/p/<slug>/draft`, `GET /api/p/<slug>/drafts/<D id>[/pdf|source|text|diff]`,
+`GET /api/p/<slug>/search?q=…[&format=md]`, `GET /api/p/<slug>/context?level=brief|normal|full`,
+`GET /api/search?q=…&kinds=…&project=…` (the whole board), `GET /api/search/stats`.

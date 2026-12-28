@@ -224,3 +224,8 @@ data/
 *.board.json
 .data.lock
 .*.tmp
+
+# the database (brainboard.db and its WAL files), wherever a home is
+*.db
+*.db-wal
+*.db-shm

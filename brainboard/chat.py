@@ -44,10 +44,9 @@ def _path(cid):
 
 
 def load(cid):
-    try:
-        with open(_path(cid), encoding="utf-8") as fh:
-            chat = json.load(fh)
-    except FileNotFoundError:
+    _path(cid)
+    chat = core.db.load_chat(cid)
+    if chat is None:
         raise KeyError(f"no such chat: {cid}")
     if chat.get("owner", "") != library.owner():   # chats belong to one workspace
         raise KeyError(f"no such chat: {cid}")
@@ -55,33 +54,35 @@ def load(cid):
 
 
 def save(chat):
-    os.makedirs(CHATS, exist_ok=True)
     chat["updated"] = core.now()
-    tmp = _path(chat["id"]) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(chat, fh, indent=1, ensure_ascii=False)
-    os.replace(tmp, _path(chat["id"]))
+    core.db.save_chat(chat)
+
+
+def disown(name):
+    """Hand a removed account's chats to the original workspace."""
+    for c in core.db.all_chats():
+        if c.get("owner") == name:
+            c.pop("owner")
+            save(c)
 
 
 def list_chats():
     out = []
-    if os.path.isdir(CHATS):
-        for f in os.listdir(CHATS):
-            if f.endswith(".json") and ID_RE.match(f[:-5]):
-                try:
-                    c = load(f[:-5])
-                except (ValueError, OSError, KeyError):
-                    continue
-                n = sum(1 for m in c["messages"] if m["role"] == "user")
-                out.append({k: c.get(k) for k in ("id", "title", "scope", "model", "created", "updated")} | {"turns": n})
+    for cid in core.db.chat_ids():
+        if ID_RE.match(cid):
+            try:
+                c = load(cid)
+            except (ValueError, OSError, KeyError):
+                continue
+            n = sum(1 for m in c["messages"] if m["role"] == "user")
+            out.append({k: c.get(k) for k in ("id", "title", "scope", "model", "created", "updated")} | {"turns": n})
     return sorted(out, key=lambda c: c.get("updated") or "", reverse=True)
 
 
 def create(scope=None, title="", who="me"):
     scope = _clean_scope(scope or {})
     with library.locked():
-        os.makedirs(CHATS, exist_ok=True)
-        n = max([int(f[1:-5]) for f in os.listdir(CHATS) if f.endswith(".json") and ID_RE.match(f[:-5])] or [0])
+        n = max([int(c[1:]) for c in core.db.chat_ids() if ID_RE.match(c)] or [0])
         chat = {"id": f"K{n + 1:02d}", "title": str(title or "").strip()[:120] or "New chat", "scope": scope,
                 "model": "", "by": who, "created": core.now(), "updated": core.now(), "messages": []}
         if library.owner():
@@ -101,12 +102,11 @@ def update(cid, fields):
 
 
 def delete(cid):
-    load(cid)
-    p = _path(cid)
-    if not os.path.exists(p):
-        raise KeyError(f"no such chat: {cid}")
-    os.makedirs(os.path.join(library.TRASH), exist_ok=True)
-    os.replace(p, os.path.join(library.TRASH, time.strftime("%Y%m%d-%H%M%S.") + cid + ".json"))
+    chat = load(cid)
+    os.makedirs(os.path.join(library.TRASH), exist_ok=True)   # the chat's JSON goes to the library's trash first
+    with open(os.path.join(library.TRASH, time.strftime("%Y%m%d-%H%M%S.") + cid + ".json"), "w", encoding="utf-8") as fh:
+        json.dump(chat, fh, indent=1, ensure_ascii=False)
+    core.db.delete_chat(cid)
 
 
 def _clean_scope(s):

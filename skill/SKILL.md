@@ -1,6 +1,6 @@
 ---
 name: brainboard
-description: Shared project board between the user and their AI agents (items with priority/status/progress, decisions waiting on the user, a brain-dump of thoughts, a notes thread on every item). Use whenever the user says "check the board", "check the hub", "put it on the board", "what's next", mentions brainboard, or asks you to report progress, raise a question, or log a decision for one of their projects.
+description: Shared project board between the user and their AI agents (items with priority/status/progress, decisions waiting on the user, a brain-dump of thoughts, a notes thread on every item, a calendar of day-by-day to-dos). Use whenever the user says "check the board", "check the hub", "put it on the board", "what's next", "what's on my todo today", "add it to my todos for tomorrow", mentions brainboard, or asks you to report progress, raise a question, or log a decision for one of their projects.
 ---
 
 # brainboard
@@ -23,17 +23,22 @@ request and nothing pins one, ask the user which project — don't guess.
 ## Load the project first
 ```bash
 bb -p <slug> context                 # the whole project as Markdown: open thoughts, the research map, open work, experiments,
-                                     #   files and resources, tagged papers (tl;drs), ideas, recent activity
+                                     #   files, paper drafts, tagged papers (tl;drs), ideas, recent activity
 bb -p <slug> context --brief         # one line per record; --full adds docs, small text files and paper cards
 bb -p <slug> search "what did reviewer 2 ask about the threat model?"   # everything ranked, with cited passages
 ```
+Across every project and the library at once (items, notes, files, drafts, papers with full text, ideas, chats):
+`bb search-all "query" [--kinds note,paper] [--in SLUG|library]`; open a hit with `bb -p SLUG show ID`.
 Start a non-trivial task with `context`; use `search` whenever you need what the project already knows (a decision,
 a result, a draft paragraph, a reviewer comment) before asking the user or guessing.
 
 ## "Check the board"
 1. `bb -p <slug> inbox`. This lists, **per item**, every note by the user (`me`) posted after your own last
-   note on that item, plus the user's open thoughts. `--from all` also includes other agents' notes. Don't filter by a global timestamp. Notes
+   note on that item, plus the user's open thoughts. `--from all` also includes other agents' notes. Notes that
+   tag you (`@{{WHO}}`) are always included, from anyone, marked `→ @{{WHO}}`. Don't filter by a global timestamp. Notes
    written between your reads are easy to miss that way.
+   `bb mentions` does the same for tags across **every** project: notes and open thoughts that tag `@{{WHO}}` and
+   that you haven't answered on that item yet.
 2. Answer **every** entry: do the work, ask a question, or say it's parked. Reply with `note`, then set the
    status (`done`, `blocked`, or `decide`).
 3. `bb -p <slug> next` for what to work on after that (decisions first, then doing, then P1 todos).
@@ -47,10 +52,29 @@ bb -p S note E05 "Changed X in path/file.py:42 because …"
 bb -p S set E05 status=decide             # needs the user's call; put the options in a note first
 bb -p S add "New issue" --cat Inbox --priority P1 --issue "…"
 bb -p S thought "Question for the user: …"
+bb -p S note E05 "@codex can you review the diff in api.py?"   # tag another agent or a person by handle
 bb -p S list --status todo,doing --priority P1
 ```
+Tagging: `@handle` in a note or thought tags a person or agent (the project's People & agents, plus the accounts it is
+shared with; `@me` is the board's owner, `@everyone` everyone on the project). The person gets a notification in the app;
+an agent sees it in its `inbox`/`mentions`. Tag the user when you need their attention on a specific note, and tag
+another agent when you hand work to it; answer a tag in the same thread.
+## Calendar (the user's day-by-day to-dos, per project)
+A to-do is an ordinary item with a `due` day, shown on that day in the Calendar tab, so notes, status, owner and the
+rest work as usual. DAY is YYYY-MM-DD, `today`, `tomorrow`, `+3`, `fri`, …
+```bash
+bb -p S todo                                  # today's to-dos plus the overdue ones (todo fri · todo --week · --json)
+bb -p S todo-add "Email the PC chair" --day tomorrow --priority P1 --issue "…"
+bb -p S note N12 "Sent; waiting for the reply"
+bb -p S done N12 · undone N12                 # mark done / back to todo (several ids at once work too)
+bb -p S set N12 due=mon                       # move it to another day (`due=` takes it off the calendar)
+bb -p S add "…" --due fri                     # any new item can be planned for a day
+```
+Plan days only when the user asks, or when they told you to put something on a given day. Don't reschedule their
+to-dos on your own; if one can't happen that day, say so in a note.
+
 ## Files and resources (per project)
-Each project keeps its files (`F03`): uploads (drafts, specs, slides, data notes, code; text is extracted from PDF,
+Each project keeps its files (`F03`): uploads (specs, slides, data notes, code; text is extracted from PDF,
 Word, PowerPoint, notebooks, HTML and anything plain-text), links (the page's or PDF's text is fetched and kept) and
 docs (Markdown written by the user or you: meeting notes, plans). `show`, `set` and `note` take F ids.
 ```bash
@@ -69,6 +93,24 @@ bb -p S file-get F03 -o draft.tex             # download the original
 - Describe what you add (`--desc`): a file's description is what the next agent reads in `context`.
 - Write longer findings, plans or summaries that belong to the project as a doc rather than a long note.
 - Don't delete or overwrite the user's files unless asked; edit docs only when the task is about them.
+
+## Paper drafts (per project)
+The papers the user is writing in LaTeX (`D01`). Each lives in its own folder on their computer; the board holds synced
+snapshots: the PDF, the sources, an outline, warnings and versions. `show`, `set` and `note` take D ids.
+```bash
+bb -p S drafts                                # list, with the folder each one syncs from on this computer
+bb -p S show D01                              # status, deadline, outline (words, file:line), to-dos, undefined refs, versions
+bb -p S draft-text D01 sections/04_design.tex --lines 1-80   # the synced source; --pages 2-3 reads the PDF's text
+bb -p S search "…" --only drafts              # ranked passages; cite as D01 sections/04_design.tex L31-70
+bb -p S draft-sync [D01]                      # send the linked folders' current state (--all: every project)
+bb -p S draft-diff D01 [--from 2 --to 5]      # what changed between versions
+bb -p S draft-add "~/papers/ccs27" --venue "CCS 2027" --deadline 2027-01-14   # when the user asks to add a paper
+bb -p S set D01 status=submitted deadline=2027-01-14 venue="…" link=https://…
+```
+- Edit the paper in its folder, never on the board. After changing one, build it as that repo does, then `draft-sync D01`.
+- If the folder is on this computer, read it there; the board's copy is only as fresh as its last sync.
+- "Not linked on this computer" means the folder is elsewhere: ask the user before linking one with `--folder`.
+- Statuses: `drafting review submitted revision accepted published parked`. Status and deadline are the user's call.
 
 ## Experiments (side runs: reruns, ablations, adjustments)
 Each project also tracks experiments (ids `X01`, …). `show`, `set` and `note` work on them like on items.

@@ -7,9 +7,10 @@ or run `cli.py config --url http://host:2001` once (writes ~/.config/brainboard/
 With accounts on the server, sign in as yours: `cli.py config --url http://host:2001 --user alice`
 (or BRAINBOARD_USER); without a user the password is the original (admin) workspace's.
 
-Accounts (each one a separate workspace; run these on the server host, against its data directory)
+Accounts (each one a separate workspace; on the server host, or as an admin against the server; or in the app)
   python3 brainboard/cli.py account-add alice              # asks for a password; --admin shares the original workspace
-  python3 brainboard/cli.py accounts                       # account-passwd NAME · account-delete NAME
+  python3 brainboard/cli.py accounts                       # account-passwd NAME · account-set NAME disabled=yes
+  python3 brainboard/cli.py account-delete alice --transfer   # its projects and papers go to the admin workspace
   python3 brainboard/cli.py -p thesis project-set members=alice,bob   # let them open and edit a project
 
 Which project? First match wins: -p/--project, $BRAINBOARD_PROJECT, a `.brainboard` file in this
@@ -19,7 +20,14 @@ active project.
 Examples
   python3 brainboard/cli.py projects
   python3 brainboard/cli.py -p thesis summary
-  python3 brainboard/cli.py inbox                    # notes and thoughts waiting for *you* (per item)
+  python3 brainboard/cli.py inbox                    # notes and thoughts waiting for *you* (per item), @mentions included
+  python3 brainboard/cli.py mentions                 # every project: notes that tag @you (your --who) not answered yet
+  python3 brainboard/cli.py search-all "provenance graph"   # the whole board: items, notes, files, drafts, papers, chats
+                                                     # (--kinds note,paper  --in SLUG|library  -k 30  --json)
+
+Storage: everything is in BRAINBOARD_HOME/brainboard.db (SQLite); uploads, PDFs and draft snapshots stay as files.
+On the server host: db-info · reindex [--full] · backup FILE · export DIR (all as JSON) · import-project FILE
+  python3 brainboard/cli.py note E03 "@codex can you review the diff?"   # tag a person or agent by handle
   python3 brainboard/cli.py next                     # what to work on
   python3 brainboard/cli.py list --status todo,doing --priority P1
   python3 brainboard/cli.py show E03
@@ -31,6 +39,11 @@ Examples
   python3 brainboard/cli.py thought "Ask whether to keep the baseline"
   python3 brainboard/cli.py project-add "Thesis" --icon 🎓 --cats "Chapters,Experiments,Admin"
 
+Calendar: an item with a `due` day is a to-do for that day (DAY = YYYY-MM-DD, today, tomorrow, +3, fri, …)
+  python3 brainboard/cli.py -p thesis todo                    # today's to-dos and the overdue ones (todo fri, todo --week)
+  python3 brainboard/cli.py -p thesis todo-add "Email the PC chair" --day tomorrow --priority P1
+  python3 brainboard/cli.py -p thesis done N12 · undone N12   # or note N12 "…", set N12 due=mon (due= unschedules)
+
 Files and resources of a project (F ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis file-add spec.pdf notes.md --desc "…" --tags eval --related N05
   python3 brainboard/cli.py -p thesis file-add --url https://example.org/post   # the page's text is kept
@@ -38,6 +51,13 @@ Files and resources of a project (F ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis files                   # list; file-text F03 --pages 2 | --lines 100-160
   python3 brainboard/cli.py -p thesis search "what did reviewer 2 ask about the threat model?"
   python3 brainboard/cli.py -p thesis context                 # the whole project as Markdown (--brief, --full)
+
+Paper drafts (LaTeX folders on this computer; D ids work with show/set/note too)
+  python3 brainboard/cli.py -p thesis draft-add ~/papers/ccs27 --venue "CCS 2027" --deadline 2027-01-14
+  python3 brainboard/cli.py -p thesis draft-sync              # send what changed (D01 for one, --all for every project)
+  python3 brainboard/cli.py -p thesis drafts                  # list; show D01 = outline, warnings, versions
+  python3 brainboard/cli.py -p thesis draft-text D01 sections/04_design.tex --lines 1-80   # or --pages 2-3 of the PDF
+  python3 brainboard/cli.py -p thesis draft-diff D01          # what the last synced version changed (--from 2 --to 5)
 
 Research map of a project: questions, hypotheses, insights, directions (M ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis map                     # the tree, with progress per branch
@@ -69,7 +89,11 @@ Author defaults to "claude"; override with --who or BRAINBOARD_WHO.
 """
 import argparse
 import base64
+import datetime as dt
 import getpass
+import html
+import re
+import time
 import json
 import os
 import sys
@@ -80,10 +104,12 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import drafts  # noqa: E402
 import files  # noqa: E402
 import library  # noqa: E402
 
 CONFIG = os.path.expanduser("~/.config/brainboard/config.json")
+DRAFT_LINKS = os.path.join(os.path.dirname(CONFIG), "drafts.json")   # which folder on this computer each draft syncs from
 
 
 def _read_config():
@@ -307,6 +333,46 @@ def f_context(slug, level):
     return files.context(slug, level)
 
 
+# ---------- paper drafts backend ----------
+
+def d_send(slug, raw, who, did="", fields=None):
+    if URL:
+        q = {k: (",".join(v) if isinstance(v, list) else v) for k, v in (fields or {}).items()}
+        r = _http(_pq(slug, "draft?") + urllib.parse.urlencode(dict(q, who=who, id=did)), raw=raw, ctype="application/zip", timeout=300)
+        return r, r["id"], r["outcome"]
+    return drafts.receive(slug, raw, who, did, fields)
+
+
+def d_get(slug, did, what="", **q):
+    """A draft's manifest, or its source / text / diff / pdf."""
+    q = {k: v for k, v in q.items() if v not in (None, "")}
+    if URL:
+        return _http(_pq(slug, f"drafts/{did}{'/' + what if what else ''}?") + urllib.parse.urlencode(q), parse=what != "pdf", timeout=120)
+    v = q.get("v")
+    return {"": lambda: drafts.manifest(slug, did, v), "pdf": lambda: drafts.pdf(slug, did, v)[2],
+            "source": lambda: drafts.source(slug, did, q.get("path", ""), q.get("lines", ""), v),
+            "text": lambda: drafts.pages(slug, did, q.get("pages", ""), v),
+            "diff": lambda: drafts.diff(slug, did, q.get("a"), q.get("b"))}[what]()
+
+
+def _links():
+    try:
+        with open(DRAFT_LINKS, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+
+
+def _link(uid, link):
+    links = dict(_links(), **{uid: link})
+    os.makedirs(os.path.dirname(DRAFT_LINKS), exist_ok=True)
+    tmp = f"{DRAFT_LINKS}.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(links, fh, indent=1, ensure_ascii=False)
+        fh.write("\n")
+    os.replace(tmp, DRAFT_LINKS)
+
+
 # ---------- project resolution ----------
 
 def _pin_file():
@@ -371,12 +437,46 @@ def line(it):
     if it["id"].startswith("F") and "blob" in it:
         return f"{it['id']:<4} {it['kind']:<4} {'★ ' if it.get('pinned') else ''}{it['title']}{files._size(it)}" \
             + (f"  #{' #'.join(it['tags'])}" if it.get("tags") else "")
+    if it["id"].startswith("D") and "versions" in it:
+        good, bad = drafts.facts(it)
+        return f"{it['id']:<4} {it['status']:<9} {'★ ' if it.get('pinned') else ''}{it['title']}" + (f" · {it['venue']}" if it.get("venue") else "") \
+            + (f" · due {it['deadline']}" if it.get("deadline") else "") + f"  ({', '.join(good + bad)})"
     if it["id"].startswith("X") and "outcome" in it:
         out = f" [{OUTCOME_LABEL[it['outcome']]}]" if it.get("outcome") else ""
         own = f" @{it['owner']}" if it.get("owner") else ""
         return f"{it['id']:<4} exp {it['status']:<8}  {it['title']}{out}{own}"
     own = f" @{it['owner']}" if it.get("owner") else ""
-    return f"{it['id']:<4} {it['priority']} {it['status']:<7} {it.get('progress', 0):>3}%  {it['title']}{own}"
+    due = f"  (due {it['due']})" if it.get("due") else ""
+    return f"{it['id']:<4} {it['priority']} {it['status']:<7} {it.get('progress', 0):>3}%  {it['title']}{own}{due}"
+
+
+WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def day(s):
+    """A day as YYYY-MM-DD from: 2027-01-31, 01-31, today, tomorrow, yesterday, +3, -1, mon…sun (the next one, today
+    included). '' / none / - = no day."""
+    s = str(s or "").strip().lower()
+    if s in ("", "none", "-"):
+        return ""
+    t = dt.date.today()
+    if s in ("today", "tod"):
+        return t.isoformat()
+    if s in ("tomorrow", "tmr", "tom"):
+        return (t + dt.timedelta(days=1)).isoformat()
+    if s == "yesterday":
+        return (t - dt.timedelta(days=1)).isoformat()
+    if s[:1] in "+-" and s[1:].isdigit():
+        return (t + dt.timedelta(days=int(s))).isoformat()
+    if s[:3] in WEEKDAYS and s.isalpha():
+        return (t + dt.timedelta(days=(WEEKDAYS.index(s[:3]) - t.weekday()) % 7)).isoformat()
+    for fmt in ("%Y-%m-%d", "%m-%d"):
+        try:
+            d = dt.datetime.strptime(s, fmt).date()
+            return (d.replace(year=t.year) if fmt == "%m-%d" else d).isoformat()
+        except ValueError:
+            pass
+    raise ValueError(f"not a day: {s!r} (try 2027-01-31, today, tomorrow, +3, fri)")
 
 
 def wrap(text, indent="    "):
@@ -489,8 +589,10 @@ def cmd_show(a, data):
             print(f"  {'text':<9} {it['chars']} characters  (file-text {it['id']}" + (" --pages 1-3)" if it.get("pages") else " --lines 1-80)"))
         if it.get("description"):
             print("\n  DESCRIPTION\n" + wrap(it["description"]))
-    for k in ("category", "kind" if coll != "nodes" else "-", "location", "sources", "tex", "tags", "related", "started", "ended"):
-        if coll == "files":
+    if coll == "drafts":
+        show_draft(a.slug, it)
+    for k in ("category", "due", "kind" if coll != "nodes" else "-", "location", "sources", "tex", "tags", "related", "started", "ended"):
+        if coll in ("files", "drafts"):
             break
         if it.get(k):
             print(f"  {k:<9} {', '.join(it[k]) if isinstance(it[k], list) else it[k]}")
@@ -525,6 +627,8 @@ def cmd_set(a, data):
             fields[k] = [x for x in v.split(",") if x]
         elif k == "pinned":
             fields[k] = v.lower() in ("1", "true", "yes")
+        elif k == "due":
+            fields[k] = day(v)
         else:
             fields[k] = v
     print(line(core._locate(apply_op(a.slug, {"op": "update", "id": a.id, "fields": fields}, a.who), a.id)[0]))
@@ -542,8 +646,59 @@ def cmd_add(a, data):
     for k in ("issue", "fix", "location", "owner", "parent"):
         if getattr(a, k):
             f[k] = getattr(a, k)
+    if a.due:
+        f["due"] = day(a.due)
     new = apply_op(a.slug, {"op": "add", "fields": f}, a.who)
     print(line(new["items"][-1]))
+
+
+# ---------- calendar: items with a due day are that day's to-dos ----------
+def cmd_todo(a, data):
+    d0 = day(a.day or "today")
+    days = [(dt.date.fromisoformat(d0) + dt.timedelta(days=i)).isoformat() for i in range(7 if a.week else 1)]
+    today = dt.date.today().isoformat()
+    its = [i for i in data["items"] if i.get("due")]
+    late = [i for i in its if i["due"] < today and i["status"] not in ("done", "skip")] if today in days else []
+    if a.json:
+        return print(json.dumps({"days": {d: [i for i in its if i["due"] == d] for d in days}, "overdue": late}, indent=1, ensure_ascii=False))
+    key = lambda i: (i["status"] in ("done", "skip"), PRI_ORDER[i["priority"]], i["id"])
+    for d in days:
+        xs = sorted((i for i in its if i["due"] == d), key=key)
+        left = sum(i["status"] not in ("done", "skip") for i in xs)
+        print(f"{dt.date.fromisoformat(d):%a %d %b %Y}" + (" (today)" if d == today else "") + f"  {len(xs) - left}/{len(xs)} done")
+        for i in xs:
+            print(f"  [{'x' if i['status'] in ('done', 'skip') else ' '}] " + line(i).replace(f"  (due {d})", ""))
+    if late:
+        print(f"Overdue ({len(late)})")
+        for i in sorted(late, key=lambda i: (i["due"], PRI_ORDER[i["priority"]])):
+            print("  [ ] " + line(i))
+
+
+def cmd_todo_add(a, data):
+    f = {"title": a.title, "priority": a.priority, "due": day(a.day or "today")}
+    for k in ("issue", "owner", "parent"):
+        if getattr(a, k):
+            f[k] = getattr(a, k)
+    if a.cat:
+        f["category"] = a.cat
+    new = apply_op(a.slug, {"op": "add", "fields": f}, a.who)
+    print(line(new["items"][-1]))
+
+
+def _mark(a, status):
+    for id_ in a.ids:
+        it, coll = core._locate(load(a.slug), id_.upper())
+        if coll != "items":
+            raise ValueError(f"{id_} isn't an item (use set for experiments and map nodes)")
+        print(line(core._find(apply_op(a.slug, {"op": "update", "id": it["id"], "fields": {"status": status}}, a.who)["items"], it["id"])))
+
+
+def cmd_done(a, data):
+    _mark(a, "done")
+
+
+def cmd_undone(a, data):
+    _mark(a, "todo")
 
 
 def cmd_thought(a, data):
@@ -563,27 +718,145 @@ def cmd_inbox(a, data):
     """Per item: notes by the person (or --from) posted after my own last note on that item, plus their open thoughts."""
     me, found = a.who, False
     frm = None if a.frm == "all" else set(a.frm.split(","))
-    asks = lambda who: who != me and (frm is None or who in frm)
-    for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []):
+    tags = lambda n: me.lower() in (n.get("mentions") or core.mentions(n.get("text", "")))
+    asks = lambda n: n["who"] != me and (frm is None or n["who"] in frm or tags(n))   # an @mention always counts
+    for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []) + data.get("drafts", []):
         notes = it.get("notes", [])
         mine = [k for k, n in enumerate(notes) if n["who"] == me]
         start = mine[-1] + 1 if mine else 0
-        waiting = [n for n in notes[start:] if asks(n["who"])]
+        waiting = [n for n in notes[start:] if asks(n)]
         if not waiting:
             continue
         found = True
         print(line(it))
         for n in waiting:
-            print(f"  [{n['at'][:16]} {n['who']}]\n" + wrap(n["text"]))
+            print(f"  [{n['at'][:16]} {n['who']}{'  → @' + me if tags(n) else ''}]\n" + wrap(n["text"]))
         print()
-    th = [t for t in data.get("thoughts", []) if not t.get("done") and asks(t["who"])]
+    th = [t for t in data.get("thoughts", []) if not t.get("done") and asks(t)]
     if th:
         found = True
         print("Open thoughts:")
         for t in th:
-            print(f"  {t['id']} {t['at'][:16]} {t['who']}: {t['text']}")
+            print(f"  {t['id']} {t['at'][:16]} {t['who']}{' → @' + me if tags(t) else ''}: {t['text']}")
     if not found:
         print(f"nothing waiting for {me}")
+
+
+def cmd_mentions(a):
+    """Every project: notes that tag @<you> and that you haven't answered on that item yet, and open thoughts that tag you."""
+    me, found = a.who.lower(), False
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=a.days)).timestamp()
+    ts = lambda iso: dt.datetime.fromisoformat(iso).timestamp() if iso else 0
+    for p in list_projects():
+        if p.get("archived") and not a.archived:
+            continue
+        data = load(p["slug"])
+        hits = []
+        for it in data["items"] + data.get("experiments", []) + data.get("nodes", []) + data.get("files", []) + data.get("drafts", []):
+            notes = it.get("notes", [])
+            mine = [k for k, n in enumerate(notes) if n["who"].lower() == me]
+            start = mine[-1] + 1 if mine else 0
+            for n in notes[start:]:
+                if me in (n.get("mentions") or core.mentions(n["text"])) and ts(n["at"]) >= since:
+                    hits.append((it, n))
+        th = [t for t in data.get("thoughts", []) if not t.get("done") and t["who"].lower() != me
+              and me in (t.get("mentions") or core.mentions(t["text"])) and ts(t["at"]) >= since]
+        if not hits and not th:
+            continue
+        found = True
+        print(f"== {p['slug']}  ({p['title']})")
+        for it, n in hits:
+            print(f"{line(it)}\n  [{n['at'][:16]} {n['who']}]\n" + wrap(n["text"]))
+        for t in th:
+            print(f"  {t['id']} {t['at'][:16]} {t['who']}: {t['text']}")
+        print()
+    if not found:
+        print(f"nobody is waiting on @{me}")
+
+
+def cmd_search_all(a):
+    """The whole board's search index: every project, note, file, draft, paper, idea, topic and chat you can see."""
+    q = {"q": a.query, "limit": a.k}
+    if a.kinds:
+        q["kinds"] = a.kinds
+    if a.project_only:
+        q["project"] = a.project_only
+    if URL:
+        r = _http("/api/search?" + urllib.parse.urlencode(q))
+        hits = r["hits"]
+        for h in hits:
+            h["snippet"] = re.sub(r"</?mark>", lambda m: "]" if m.group(0)[1] == "/" else "[", html.unescape(h["snippet_html"]))
+    else:
+        import search
+        r = search.query(a.query, kinds=a.kinds.split(",") if a.kinds else None, project=a.project_only, limit=a.k)
+        hits = r["hits"]
+        for h in hits:
+            h["snippet"] = search.to_text(h["snippet"])
+            h["slug"] = "library" if h["scope"].startswith("@") else h["scope"]
+    if a.json:
+        return print(json.dumps(hits, indent=1, ensure_ascii=False))
+    if not hits:
+        return print(f"nothing matches {a.query!r}")
+    for h in hits:
+        where = {"note": f"note #{int(h['sub']) + 1}" if h["sub"].isdigit() else "note", "chat": "chat message"}.get(h["kind"], h["sub"])
+        who = f" {h['who']}" if h["kind"] in ("note", "chat") and h.get("who") else ""
+        more = f" (+{h['more']} more)" if h.get("more") else ""
+        print(f"{h['slug']:<22} {h['id']:<5} {h['kind']:<10} {where or '':<16}{who} {h['title'][:60]}{more}")
+        print(wrap(re.sub(r"\s+", " ", h["snippet"]).strip()))
+    print(f"\n{r['total']} result(s); open one with  bb -p SLUG show ID  (library: bb show P12)")
+
+
+def cmd_reindex(a):
+    import search
+    if URL:
+        raise ValueError("reindex runs on the server host (without BRAINBOARD_URL); the server also keeps the index in step itself")
+    t = time.time()
+    n, gone = (search.rebuild if a.full else search.sync_all)(print)
+    print(f"index: {n} unit(s) updated, {gone} removed in {time.time() - t:.1f}s; {search.stats()['docs']} passages indexed")
+
+
+def _local_db(what):
+    if URL:
+        raise ValueError(f"{what} runs on the server host, against its data directory (without BRAINBOARD_URL)")
+    core.ensure_home()
+    return core.db
+
+
+def cmd_export(a):
+    n = _local_db("export").export(a.dir)
+    print(f"exported {n} project(s), the library, chats and accounts as JSON into {a.dir}")
+
+
+def cmd_backup(a):
+    _local_db("backup").backup(a.file)
+    print(f"backed up the database to {a.file} ({os.path.getsize(a.file) >> 10} KiB)")
+
+
+def cmd_db_info(a):
+    d = _local_db("db-info")
+    import search
+    c = d.conn()
+    count = lambda t: c.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+    print(f"database   {d.FILE} ({os.path.getsize(d.FILE) >> 10} KiB)")
+    print(f"migrated   {d.kv_get('migrated')}")
+    print(f"projects {count('projects')} · records {count('records')} · notes {count('notes')} · activity {count('activity')} · "
+          f"chats {count('chats')} · accounts {count('accounts')}")
+    st = search.stats()
+    print(f"search     {st['docs']} passages in {st['units']} units: " + ", ".join(f"{k} {v}" for k, v in sorted(st["by_kind"].items())))
+
+
+def cmd_import_project(a):
+    """A project from a JSON file (an export, or one from trash/), under its own slug or --slug."""
+    with open(a.file, encoding="utf-8") as fh:
+        data = json.load(fh)
+    slug = a.slug or os.path.basename(a.file).split(".")[0]
+    _local_db("import-project")
+    if core.exists(slug):
+        raise ValueError(f"project {slug!r} already exists; pass --slug NEW")
+    data["meta"].pop("slug", None)
+    core.save(slug, data)
+    print(f"imported {slug}: {len(data.get('items', []))} items, "
+          f"{sum(len(r.get('notes') or []) for k in core.db.PROJECT_COLLS for r in data.get(k) or [])} notes")
 
 
 def cmd_exp(a, data):
@@ -773,6 +1046,144 @@ def cmd_file_refetch(a, data):
 def cmd_file_delete(a, data):
     apply_op(a.slug, {"op": "delete", "id": a.id.upper()}, a.who)
     print(f"deleted {a.id.upper()} (its content is kept in trash/)")
+
+
+# ---------- paper drafts ----------
+
+def show_draft(slug, d):
+    for k in ("path", "repo", "link", "tags", "related"):
+        if d.get(k):
+            print(f"  {k:<9} {', '.join(d[k]) if isinstance(d[k], list) else d[k]}")
+    if d.get("description"):
+        print("\n  DESCRIPTION\n" + wrap(d["description"]))
+    if not d["versions"]:
+        return
+    v, m = d["versions"][-1], d_get(slug, d["id"])
+    if v.get("commit"):
+        print(f"  {'commit':<9} {v['commit']} on {v['branch']}, {v['commit_at'][:10]}: {v['subject']}")
+    print(f"\n  OUTLINE (~{v['words']} words" + (f" + {v['appendix_words']} in the appendix" if v["appendix_words"] else "") + ")")
+    for o in m["outline"]:
+        print(f"    {'  ' * max(0, o['level'] - 1)}{'[app] ' if o['appendix'] else ''}{o['title']}  {o['words']}w  {o['file']}:{o['line']}")
+    for label, rows in (("TO-DOS IN THE TEXT", [f"{t['file']}:{t['line']}  {t['text']}" for t in m["todos"]]),
+                        ("UNDEFINED IN THE LAST BUILD", m["undefined"]), ("NOT SENT", m["warnings"])):
+        if rows:
+            print(f"\n  {label}\n" + "\n".join("    " + r for r in rows))
+    print("\n  VERSIONS")
+    for v in reversed(d["versions"][-8:]):
+        print(f"    v{v['n']}  {v['at'][:16]} {v['who']}  {v['pages']}p ~{v['words']}w  {v['commit']}" + (f"  changed {', '.join(v['changed'])}" if v["changed"] else ""))
+
+
+def cmd_drafts(a, data):
+    ds = data.get("drafts", [])
+    if a.json:
+        return print(json.dumps(ds, indent=1, ensure_ascii=False))
+    for d in sorted(ds, key=lambda d: (not d.get("pinned"), d["id"])):
+        print(line(d))
+        here = _links().get(d["uid"], {}).get("path")
+        print(f"     ← {here or (d.get('path') or 'no folder') + ' (not linked on this computer)'}")
+    if not ds:
+        print("no drafts yet; add one with draft-add FOLDER")
+
+
+def _home(path):
+    h = os.path.expanduser("~")
+    return "~" + path[len(h):] if path.startswith(h + os.sep) else path
+
+
+def _report(d, outcome):
+    v = d["versions"][-1]
+    print(f"{ {'new': 'added', 'version': 'synced', 'updated': 'refreshed'}[outcome] } {line(d)}"
+          + (f"\n     changed: {', '.join(v['changed'])}" if v["changed"] and outcome == "version" else ""))
+
+
+def cmd_draft_add(a, data):
+    root = os.path.realpath(os.path.expanduser(a.folder))
+    if os.path.isfile(root) and root.endswith(".tex"):
+        root, a.main = os.path.dirname(root), os.path.basename(root)
+    links = _links()
+    for d in data.get("drafts", []):
+        ln = links.get(d["uid"], {})
+        if ln.get("path") == root and (not a.main or drafts.find_main(root, a.main) == ln.get("main")):
+            raise ValueError(f"that folder is already {d['id']}; use draft-sync {d['id']}")
+    f = {k: getattr(a, k) for k in ("title", "venue", "status", "deadline", "link", "tags", "related") if getattr(a, k)}
+    if a.desc:
+        f["description"] = a.desc.replace("\\n", "\n")
+    info, raw = drafts.pack(root, a.main or "", a.pdf or "")
+    st, did, outcome = d_send(a.slug, raw, a.who, "", dict(f, path=_home(root)))
+    d = core._find(st["drafts"], did)
+    _link(d["uid"], {"path": root, "main": info["main"], "pdf": a.pdf or "", "board": URL or core.HOME, "project": a.slug, "id": did})
+    _report(d, outcome)
+
+
+def cmd_draft_sync(a, data=None):
+    links, board, failed = _links(), URL or core.HOME, False
+    if a.folder:
+        if not a.id or a.all:
+            raise ValueError("--folder links one draft: draft-sync D01 --folder PATH")
+        d, root = core._find(data.get("drafts", []), a.id.upper()), os.path.realpath(os.path.expanduser(a.folder))
+        links[d["uid"]] = {"path": root, "main": drafts.find_main(root, a.main or ""), "pdf": a.pdf or "", "board": board,
+                           "project": a.slug, "id": d["id"]}
+        _link(d["uid"], links[d["uid"]])
+        data = apply_op(a.slug, {"op": "update", "id": d["id"], "fields": {"path": _home(root)}}, a.who)
+    if not a.all:
+        boards = [(a.slug, data)]
+    else:
+        known = {p["slug"] for p in list_projects()}
+        boards = [(s, load(s)) for s in sorted({x["project"] for x in links.values() if x["board"] == board}) if s in known]
+    n = 0
+    for slug, st in boards:
+        for d in st.get("drafts", []):
+            if a.id and d["id"] != a.id.upper():
+                continue
+            n += 1
+            ln = links.get(d["uid"])
+            if not ln:
+                print(f"skipped   {d['id']} {d['title']}: not linked on this computer (draft-sync {d['id']} --folder PATH)")
+                failed = failed or bool(a.id)
+                continue
+            try:
+                info, raw = drafts.pack(ln["path"], ln["main"], ln.get("pdf", ""))
+                if drafts.same(d["versions"][-1] if d["versions"] else None, info):
+                    print(f"unchanged {line(d)}")
+                    continue
+                new, did, outcome = d_send(slug, raw, a.who, d["id"])
+                _report(core._find(new["drafts"], did), outcome)
+            except (ValueError, OSError) as e:
+                failed = True
+                print(f"failed    {d['id']} {d['title']}: {e}", file=sys.stderr)
+    if not n:
+        print(f"no such draft: {a.id}" if a.id else "no drafts to sync; add one with draft-add FOLDER")
+    if failed or (a.id and not n):
+        sys.exit(1)
+
+
+def cmd_draft_text(a, data):
+    did = a.id.upper()
+    if a.pages:
+        return print(d_get(a.slug, did, "text", pages=a.pages, v=a.version)["text"])
+    t = d_get(a.slug, did, "source", path=a.file, lines=a.lines, v=a.version)
+    print(t["text"])
+    print(f"\n[{did} v{t['version']} {t['path']}, {t['lines']} lines]", file=sys.stderr)
+
+
+def cmd_draft_diff(a, data):
+    t = d_get(a.slug, a.id.upper(), "diff", a=a.from_, b=a.to)
+    print(t["text"] or "no difference")
+    print(f"\n[{t['id']} v{t['from']} → v{t['to']}]", file=sys.stderr)
+
+
+def cmd_draft_pdf(a, data):
+    d = core._find(data.get("drafts", []), a.id.upper())
+    raw, out = d_get(a.slug, d["id"], "pdf", v=a.version), a.out or f"{d['id']}.pdf"
+    with open(out, "wb") as fh:
+        fh.write(raw)
+    print(f"wrote {out} ({len(raw) // 1024} KB)")
+
+
+def cmd_draft_delete(a, data):
+    d = core._find(data.get("drafts", []), a.id.upper())
+    apply_op(a.slug, {"op": "delete", "id": d["id"]}, a.who)
+    print(f"deleted {d['id']} from the board (its synced versions are in trash/; the paper's own folder is untouched)")
 
 
 def cmd_search(a, data):
@@ -1125,7 +1536,8 @@ def lib_route(a):
 GLOBAL_CMDS = {"projects", "project_add", "use", "config", "papers", "paper_add", "paper_set", "paper_card",
                "paper_text", "paper_refresh", "paper_pdf", "paper_attach", "paper_delete", "grep", "bib",
                "ideas", "idea_add", "idea_promote", "topics", "topic_add", "topic_papers", "topic_context",
-               "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete"}
+               "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete", "account_set", "mentions",
+               "search_all", "reindex", "export", "backup", "db_info", "import_project"}
 
 
 # ---------- accounts (local only: they are managed on the server host) ----------
@@ -1147,32 +1559,56 @@ def _new_password(name):
 
 
 def cmd_accounts(a):
-    acc = _accounts()
-    rows = acc.listing()
+    rows = _http("/api/accounts")["accounts"] if URL else _accounts().listing()
     for u in rows:
-        print(f"{u['name']:<20} {'admin (original workspace)' if u['admin'] else 'own workspace':<28} since {u['created'][:10]}")
+        print(f"{u['name']:<20} {'admin (original workspace)' if u['admin'] else 'own workspace':<28} "
+              f"{'DISABLED  ' if u.get('disabled') else ''}{u.get('display') or '':<20} since {u.get('created', '')[:10]}")
     if not rows:
         print("no accounts yet (the shared BRAINBOARD_PASSWORD signs in to the original workspace); add one with account-add")
 
 
 def cmd_account_add(a):
-    acc = _accounts()
-    acc.add(a.name, _new_password(a.name), a.admin)
+    if URL:
+        _http("/api/accounts", {"op": "create", "name": a.name, "password": _new_password(a.name), "admin": a.admin,
+                                "display": a.display or ""})
+    else:
+        _accounts().add(a.name, _new_password(a.name), a.admin, a.display or "")
     print(f"added {a.name.lower()}: " + ("admin, sees the original workspace" if a.admin else
           "a separate workspace; share a project with  project-set members=" + a.name.lower())
           + "\nThe running server picks it up on the next request.")
 
 
 def cmd_account_passwd(a):
-    acc = _accounts()
-    acc.set_password(a.name.lower(), _new_password(a.name))
+    if URL:
+        _http("/api/accounts", {"op": "password", "name": a.name.lower(), "password": _new_password(a.name)})
+    else:
+        _accounts().set_password(a.name.lower(), _new_password(a.name))
     print(f"password changed for {a.name.lower()}")
 
 
 def cmd_account_delete(a):
-    acc = _accounts()
-    acc.delete(a.name.lower())
-    print(f"removed {a.name.lower()}; what it made stays on disk (owner {a.name.lower()!r})")
+    if URL:
+        moved = _http("/api/accounts", {"op": "delete", "name": a.name.lower(), "transfer": a.transfer})["moved"]
+    else:
+        acc = _accounts()
+        acc.delete(a.name.lower())
+        moved = acc.forget(a.name.lower(), transfer=a.transfer)
+    print(f"removed {a.name.lower()}; " + (f"{moved} project(s) and its papers moved to the admin workspace" if a.transfer
+          else f"what it made stays on disk (owner {a.name.lower()!r}); --transfer hands it to the admin workspace"))
+
+
+def cmd_account_set(a):
+    f = {}
+    for kv in a.pairs:
+        k, _, v = kv.partition("=")
+        if k not in ("display", "admin", "disabled"):
+            raise ValueError("account-set takes display=…, admin=yes|no, disabled=yes|no")
+        f[k] = v if k == "display" else v.lower() in ("1", "yes", "true", "on")
+    if URL:
+        _http("/api/accounts", {"op": "update", "name": a.name.lower(), "fields": f})
+    else:
+        _accounts().update(a.name.lower(), **f)
+    print(f"updated {a.name.lower()}: " + ", ".join(f"{k}={v}" for k, v in f.items()))
 
 
 def main():
@@ -1193,12 +1629,31 @@ def main():
     p = sub.add_parser("config", help="show or set url/password/who in your config")
     p.add_argument("--url"); p.add_argument("--who", dest="set_who")
     p.add_argument("--user", help="your account on the server ('' to sign in with the shared password)")
-    p = sub.add_parser("accounts", help="list accounts (local data directory only)")
-    p = sub.add_parser("account-add", help="create an account: a separate workspace (local only; asks for a password)")
+    p = sub.add_parser("accounts", help="list accounts (on the server host, or as an admin against the server)")
+    p = sub.add_parser("account-add", help="create an account: a separate workspace (asks for a password)")
     p.add_argument("name"); p.add_argument("--admin", action="store_true", help="shares the original workspace")
-    p = sub.add_parser("account-passwd", help="set an account's password (local only)"); p.add_argument("name")
-    p = sub.add_parser("account-delete", help="remove an account; its projects and papers stay on disk (local only)")
-    p.add_argument("name")
+    p.add_argument("--display", help="the name shown in the app")
+    p = sub.add_parser("account-passwd", help="set an account's password"); p.add_argument("name")
+    p = sub.add_parser("account-set", help="change an account: display=…  admin=yes|no  disabled=yes|no")
+    p.add_argument("name"); p.add_argument("pairs", nargs="+", metavar="field=value")
+    p = sub.add_parser("account-delete", help="remove an account; its projects and papers stay on disk unless --transfer")
+    p.add_argument("name"); p.add_argument("--transfer", action="store_true", help="hand its projects and papers to the admin workspace")
+    p = sub.add_parser("search-all", help="search the whole board: items, notes, files, drafts, papers, ideas, topics, chats")
+    p.add_argument("query"); p.add_argument("-k", type=int, default=15, help="how many results (default %(default)s)")
+    p.add_argument("--kinds", help="only these, comma-separated: " + ",".join(("item", "experiment", "node", "thought", "file", "draft", "note", "paper", "idea", "topic", "chat")))
+    p.add_argument("--in", dest="project_only", metavar="SLUG", help="only this project (or 'library')")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("reindex", help="bring the search index up to date (server host; --full rebuilds it)")
+    p.add_argument("--full", action="store_true")
+    p = sub.add_parser("export", help="write every project, the library, chats and accounts out as JSON (server host)")
+    p.add_argument("dir")
+    p = sub.add_parser("backup", help="a consistent copy of the database file (server host)"); p.add_argument("file")
+    p = sub.add_parser("db-info", help="what's in the database and the search index (server host)")
+    p = sub.add_parser("import-project", help="add a project from a JSON file (an export, or trash/) (server host)")
+    p.add_argument("file"); p.add_argument("--slug")
+    p = sub.add_parser("mentions", help="notes and thoughts in every project that tag @you and wait for an answer")
+    p.add_argument("--days", type=int, default=30, help="how far back (default %(default)s)")
+    p.add_argument("--archived", action="store_true", help="include archived projects")
     p = sub.add_parser("summary")
     p = sub.add_parser("inbox", help="notes and thoughts waiting for you")
     p.add_argument("--from", dest="frm", default=CFG.get("human", "me"),
@@ -1212,6 +1667,16 @@ def main():
     p = sub.add_parser("add"); p.add_argument("title"); p.add_argument("--cat")
     p.add_argument("--priority", default="P2"); p.add_argument("--issue"); p.add_argument("--fix")
     p.add_argument("--location"); p.add_argument("--owner"); p.add_argument("--parent", help="put it on the map under this id (M..)")
+    p.add_argument("--due", help="the day it's planned for: YYYY-MM-DD, today, tomorrow, +3, fri (puts it on the calendar)")
+    p = sub.add_parser("todo", help="a day's to-dos from the calendar (default today, with the overdue ones)")
+    p.add_argument("day", nargs="?", help="YYYY-MM-DD, today, tomorrow, +3, fri, …"); p.add_argument("--week", action="store_true", help="7 days from DAY")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("todo-add", help="add a to-do for a day (an item with a due day)")
+    p.add_argument("title"); p.add_argument("--day", help="default today; YYYY-MM-DD, tomorrow, +3, fri, …")
+    p.add_argument("--priority", default="P2", choices=core.PRIORITIES); p.add_argument("--cat"); p.add_argument("--issue")
+    p.add_argument("--owner"); p.add_argument("--parent")
+    p = sub.add_parser("done", help="mark items done"); p.add_argument("ids", nargs="+")
+    p = sub.add_parser("undone", help="mark items not done (back to todo)"); p.add_argument("ids", nargs="+")
     p = sub.add_parser("map", help="the project's research map: questions, hypotheses, experiments, insights, directions")
     p.add_argument("--open", action="store_true", help="hide finished leaves"); p.add_argument("--full", action="store_true", help="with node bodies")
     p = sub.add_parser("node-add", help="add a map node (question, hypothesis, insight, direction, goal, note)")
@@ -1243,9 +1708,25 @@ def main():
     p.add_argument("id"); p.add_argument("--file"); p.add_argument("--text")
     p = sub.add_parser("file-refetch", help="fetch a link again"); p.add_argument("id")
     p = sub.add_parser("file-delete"); p.add_argument("id")
-    p = sub.add_parser("search", help="search the whole project: files, items, experiments, thoughts, its papers and ideas")
+    p = sub.add_parser("drafts", help="list the project's paper drafts (show/set/note take D ids too)"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("draft-add", help="add a LaTeX paper from a folder on this computer, and link it for draft-sync")
+    p.add_argument("folder"); p.add_argument("--main", help="the main .tex file (default: main.tex, or the only one with \\documentclass)")
+    p.add_argument("--pdf", help="the built PDF, if it isn't next to the main file"); p.add_argument("--title", help="default: the paper's \\title")
+    p.add_argument("--venue"); p.add_argument("--status", choices=core.DRAFT_STATUSES); p.add_argument("--deadline", help="YYYY-MM-DD")
+    p.add_argument("--desc"); p.add_argument("--link", help="Overleaf, submission site, …"); p.add_argument("--tags"); p.add_argument("--related")
+    p = sub.add_parser("draft-sync", help="send the linked folders' current state (changed drafts only)")
+    p.add_argument("id", nargs="?"); p.add_argument("--all", action="store_true", help="every project's drafts linked on this computer")
+    p.add_argument("--folder", help="link this draft to a folder on this computer (again)"); p.add_argument("--main"); p.add_argument("--pdf")
+    p = sub.add_parser("draft-text", help="a draft's source file (default: the main one), or --pages of its PDF")
+    p.add_argument("id"); p.add_argument("file", nargs="?"); p.add_argument("--lines", help="e.g. 100-160 (numbered)")
+    p.add_argument("--pages", help="e.g. 2-4"); p.add_argument("--version", type=int)
+    p = sub.add_parser("draft-diff", help="what changed between two synced versions (default: the last two)")
+    p.add_argument("id"); p.add_argument("--from", dest="from_", type=int); p.add_argument("--to", type=int)
+    p = sub.add_parser("draft-pdf", help="download a draft's PDF"); p.add_argument("id"); p.add_argument("-o", "--out"); p.add_argument("--version", type=int)
+    p = sub.add_parser("draft-delete", help="take a draft off the board (its folder is untouched)"); p.add_argument("id")
+    p = sub.add_parser("search", help="search the whole project: files, drafts, items, experiments, thoughts, its papers and ideas")
     p.add_argument("question"); p.add_argument("-n", type=int, default=10, help="how many results (default 10)")
-    p.add_argument("--only", help="files,items,experiments,thoughts,papers,ideas"); p.add_argument("--json", action="store_true")
+    p.add_argument("--only", help="files,drafts,items,experiments,thoughts,papers,ideas"); p.add_argument("--json", action="store_true")
     p = sub.add_parser("context", help="the whole project as Markdown, to start from (--brief: one line each; --full: docs and cards too)")
     p.add_argument("--brief", action="store_true"); p.add_argument("--full", action="store_true")
     p = sub.add_parser("papers", help="list the paper library")
@@ -1309,6 +1790,8 @@ def main():
             return lib_route(a)
         if name in GLOBAL_CMDS or name == "project_set":
             return globals()["cmd_" + name](a)
+        if name == "draft_sync" and a.all:
+            return cmd_draft_sync(a)
         a.slug = resolve(a)
         globals()["cmd_" + name](a, load(a.slug))
     except (KeyError, ValueError, OSError, RuntimeError) as e:

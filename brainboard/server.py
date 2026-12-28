@@ -34,6 +34,10 @@ API
   POST /api/p/<slug>/doc             {"title", "text", "fields"} a new Markdown doc, or {"id": "F03", "text"} to replace one
   POST /api/p/<slug>/refetch         {"id": "F03"} fetch a link again
   GET  /api/p/<slug>/files/<F id>    the file (?download=1 as an attachment) · …/<F id>/text?pages=2-4&lines=1-80
+  POST /api/p/<slug>/draft           a paper draft's snapshot, as drafts.pack makes it (?id=D01 for the next version of one;
+                                     ?title=&venue=&status=&deadline=&path=… for a new one)
+  GET  /api/p/<slug>/drafts/<D id>   what's in a version: files, outline, to-dos, warnings (?v=3; default the last)
+       …/pdf · …/source?path=sections/04.tex&lines=1-80 · …/text?pages=2-4 (the PDF's) · …/diff?a=2&b=3
   GET  /api/p/<slug>/search?q=…&k=10&only=files,items[&format=md]   everything in the project ranked for a question
   GET  /api/p/<slug>/context?level=brief|normal|full   the whole project as Markdown, for an agent
   GET  /api/library                  the paper library (papers, ideas, activity) + version
@@ -52,7 +56,17 @@ API
   POST /api/chats/K01/send {text, model}   → text/event-stream of the agent's steps and answer
   POST /api/chats/K01 {op: "update", fields} | {op: "delete"}
   GET  /api/library/bib?ids=P01,P02  (or ?project=slug, or nothing for all) → BibTeX
-  GET  /api/config                   {"voice": bool, "asr_model": …, "user", "signer", "admin", "accounts": [names]}
+  GET  /api/config                   {"voice": bool, "asr_model": …, "user", "signer", "admin", "accounts": [names], "people": […]}
+  GET  /api/accounts                 every account (name, display, admin, disabled, created; admins also see projects owned)
+  POST /api/accounts                 admins: {"op":"create","name","password","admin","display"} | {"op":"update","name",
+                                     "fields":{display,admin,disabled}} | {"op":"password","name","password"} |
+                                     {"op":"delete","name","transfer":bool}
+  POST /api/me                       {"op":"password","current","password"} | {"op":"profile","display"}
+  GET  /api/search?q=…&kinds=note,paper&project=slug|library&limit=30&offset=0   everything ranked (search.py):
+                                     items, notes, files and documents page by page, drafts, papers with full text,
+                                     ideas, topics, chats; only what the account can see · GET /api/search/stats
+  GET  /api/notifications?v=…&limit=50   new notes, replies and @mentions for the signed-in person ({"same":true} if v matches)
+  POST /api/notifications            {"op":"read","keys":[…]} | {"op":"read_all"} | {"op":"level","level":"all|involved|mentions"}
 Every route only sees the signed-in account's workspace: its projects (plus those it is a member of), and its
 papers, ideas, topics and chats (plus papers and ideas tagged with a project it can see).
   POST /api/transcribe               raw audio body (Content-Type: audio/…) → {"text": …}
@@ -76,10 +90,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
+import drafts  # noqa: E402
 import files  # noqa: E402
 import library  # noqa: E402
 import chat  # noqa: E402
 import accounts  # noqa: E402
+import notify  # noqa: E402
+import search  # noqa: E402
 
 INDEX = os.path.join(core.HERE, "index.html")
 LOGIN = os.path.join(core.HERE, "login.html")
@@ -90,7 +107,10 @@ PUBLIC = {"/manifest.webmanifest": ("manifest.webmanifest", "application/manifes
           "/apple-touch-icon.png": ("icon-180.png", "image/png"),
           "/apple-touch-icon-precomposed.png": ("icon-180.png", "image/png"),
           "/static/icon-192.png": ("icon-192.png", "image/png"),
-          "/static/icon-512.png": ("icon-512.png", "image/png")}
+          "/static/icon-512.png": ("icon-512.png", "image/png"),
+          # the version is in the name, so browsers may keep these for good
+          "/static/bricolage-5.3.2-latin.woff2": ("bricolage-5.3.2-latin.woff2", "font/woff2"),
+          "/static/bricolage-5.3.2-latin-ext.woff2": ("bricolage-5.3.2-latin-ext.woff2", "font/woff2")}
 PASSWORD = os.environ.get("BRAINBOARD_PASSWORD", "")
 MAX_BODY = 1 << 20
 MAX_AUDIO = 25 << 20
@@ -107,6 +127,7 @@ ANY_PROJECT_RE = re.compile(r"^/api/p/([^/]+)/")
 PROJECT_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(state|version|op)$")
 PFILES_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(upload|link|doc|refetch|search|context)$")
 PFILE_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/files/(F\d{2,5})(/text)?$")
+DRAFT_RE = re.compile(r"^/api/p/([a-z0-9][a-z0-9-]{0,47})/(?:draft|drafts/(D\d{2,5})(?:/(pdf|source|text|diff))?)$")
 # served inline; anything else (HTML, SVG, scripts, Office files…) downloads, so an uploaded page can't run here
 # SVG can hold scripts: shown as an image, but opened by itself it is sandboxed and can load nothing
 SVG_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
@@ -278,7 +299,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in PUBLIC:
             name, ctype = PUBLIC[path]
             with open(os.path.join(STATIC, name), "rb") as fh:
-                return self._send(200, fh.read(), ctype)
+                return self._send(200, fh.read(), ctype,
+                                  cache="public, max-age=31536000, immutable" if ctype == "font/woff2" else "no-store")
         if not self._authed():
             return
         if path.startswith(("/api/library", "/api/chats")):
@@ -302,11 +324,38 @@ class Handler(BaseHTTPRequestHandler):
                                     "https_port": int(os.environ.get("BRAINBOARD_TLS_PORT", 0) or 0),
                                     "user": self.acct["name"], "signer": accounts.signer(self.acct),
                                     "admin": bool(self.acct.get("admin")), "session": bool(self.session),
-                                    "accounts": [u["name"] for u in accounts.listing()]})
+                                    "accounts": [u["name"] for u in accounts.listing()],
+                                    "display": accounts.display_name(self.acct["name"]),
+                                    "people": [{k: u[k] for k in ("name", "display", "admin", "disabled")}
+                                               for u in accounts.listing()]})
+        if path == "/api/accounts":
+            rows = accounts.listing()
+            if self.acct.get("admin"):
+                owned = {}
+                for p in core.list_projects():
+                    owned[p["owner"]] = owned.get(p["owner"], 0) + 1
+                for u in rows:
+                    u["projects"] = owned.get("" if u["admin"] else u["name"], 0)
+            else:
+                rows = [{k: u[k] for k in ("name", "display", "admin")} for u in rows if not u["disabled"]]
+            return self._send(200, {"accounts": rows, "me": self.acct["name"], "admin": bool(self.acct.get("admin")),
+                                    "auth": bool(PASSWORD or accounts.enabled())})
+        if path == "/api/search":
+            return self._search()
+        if path == "/api/search/stats":
+            return self._send(200, search.stats())
+        if path == "/api/notifications":
+            q = self._query()
+            slugs = sorted(accounts.visible_slugs(self.acct) if accounts.enabled() else core.slugs())
+            if q.get("v") and q["v"] == notify.token(self.acct, slugs):
+                return self._send(200, {"same": True})
+            return self._send(200, notify.listing(self.acct, slugs, q.get("limit", 50), self._scope()))
         if path.startswith("/api/library"):
             return self._library_get(path)
         if PFILE_RE.match(path) or PFILES_RE.match(path):
             return self._files_get(path)
+        if DRAFT_RE.match(path):
+            return self._drafts_get(path)
         if path == "/api/chats":
             if not chat.enabled():
                 return self._send(200, {"enabled": False, "chats": [], "models": []})
@@ -344,12 +393,25 @@ class Handler(BaseHTTPRequestHandler):
     def _post(self, path):
         if path == "/api/transcribe":
             return self._transcribe()
+        if path in ("/api/accounts", "/api/me", "/api/notifications"):
+            try:
+                return self._people_post(path, self._body())
+            except PermissionError as e:
+                return self._send(403, {"error": str(e)})
+            except OverflowError:
+                return self._send(413, {"error": "body too large"})
+            except KeyError as e:
+                return self._send(404, {"error": str(e).strip("'\"")})
+            except (ValueError, TypeError, AttributeError) as e:
+                return self._send(400, {"error": str(e)})
         if path.startswith("/api/library/"):
             return self._library_post(path)
         if path == "/api/chats" or CHAT_RE.match(path):
             return self._chat_post(path)
         if PFILES_RE.match(path):
             return self._files_post(path)
+        if DRAFT_RE.match(path) and path.endswith("/draft"):
+            return self._draft_post(path)
         m = PROJECT_RE.match(path)
         if path != "/api/projects" and not (m and m.group(2) == "op"):
             return self._send(404, {"error": "not found"})
@@ -382,6 +444,93 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": str(e).strip("'\"")})
         except (ValueError, TypeError) as e:
             return self._send(400, {"error": str(e)})
+
+    def _search(self):
+        q = self._query()
+        on = accounts.enabled()
+        slugs, lib_ids, chat_scope = None, None, None
+        if on:
+            slugs = accounts.visible_slugs(self.acct)
+            seen = self._scope()["filter"](library.load())
+            lib_ids = {x["id"] for k in ("papers", "ideas", "topics") for x in seen.get(k, [])}
+            chat_scope = search.CHAT_PREFIX + accounts.workspace(self.acct)
+        kinds = [k for k in q.get("kinds", "").split(",") if k in search.KINDS] or None
+        num = lambda k, d, hi: max(0, min(hi, int(q[k]))) if str(q.get(k, "")).isdigit() else d
+        project = q.get("project") or None
+        if project and project != "library" and slugs is not None and project not in slugs:
+            return self._send(404, {"error": f"no such project: {project}"})
+        r = search.query(q.get("q", ""), slugs, lib_ids, chat_scope, kinds, project, num("limit", 30, 200), num("offset", 0, 5000))
+        heads = core.db.project_heads()
+        for h in r["hits"]:
+            s = h["scope"]
+            p = {"title": "Library", "icon": "📚"} if s == search.LIB else {"title": "Library chat", "icon": "💬"} \
+                if s.startswith(search.CHAT_PREFIX) else heads.get(s, {"title": s, "icon": ""})
+            h["project"], h["icon"] = p["title"], p.get("icon", "")
+            h["slug"] = "library" if s == search.LIB or s.startswith(search.CHAT_PREFIX) else s
+            h["snippet_html"], h["title_html"] = search.to_html(h.pop("snippet")), search.to_html(h.pop("title_hl"))
+        return self._send(200, r)
+
+    def _people_post(self, path, body):
+        if not self._same_origin():   # also without sign-in: another site must not make the first admin
+            raise PermissionError("cross-site request refused")
+        op = body.get("op")
+        if path == "/api/notifications":
+            if op == "read":
+                notify.mark(self.acct, keys=[str(k) for k in body.get("keys") or []][:500])
+            elif op == "read_all":
+                notify.mark(self.acct, all_=True)
+            elif op == "level":
+                notify.mark(self.acct, level=str(body.get("level", "")))
+            else:
+                raise ValueError("op must be read, read_all or level")
+            return self._send(200, {"ok": True})
+        if path == "/api/me":
+            u = accounts.find(self.acct["name"])
+            if not u:
+                raise ValueError("you are signed in with the server's shared password, which has no account to change;"
+                                 " an admin can make you one under Accounts")
+            if op == "profile":
+                accounts.update(u["name"], display=body.get("display", ""))
+                return self._send(200, {"ok": True})
+            if op == "password":
+                if not accounts.authenticate(u["name"], str(body.get("current") or "")):
+                    raise PermissionError("your current password is wrong")
+                accounts.set_password(u["name"], str(body.get("password") or ""))
+                acct = accounts.find(u["name"])   # the old cookie no longer verifies: give this browser a new one
+                return self._send(200, {"ok": True}, extra=[self._set_cookie(
+                    accounts.session_new({"name": acct["name"]}, PASSWORD), accounts.SESSION_DAYS)])
+            raise ValueError("op must be profile or password")
+        # /api/accounts: admins only
+        if not self.acct.get("admin"):
+            raise PermissionError("only an admin manages accounts")
+        name = str(body.get("name") or "").strip().lower()
+        first = not accounts.enabled()
+        if op == "create":
+            if first and not PASSWORD and not body.get("admin"):
+                raise ValueError("the first account must be an admin: once it exists, everyone signs in")
+            name = accounts.add(name, str(body.get("password") or ""), bool(body.get("admin")), body.get("display", ""))
+            extra = []
+            if first and not PASSWORD:   # sign-in just turned on: keep this browser signed in, as the new admin
+                extra = [self._set_cookie(accounts.session_new({"name": name}), accounts.SESSION_DAYS)]
+            return self._send(200, {"ok": True, "name": name, "signed_in": bool(extra)}, extra=extra)
+        if not accounts.find(name):
+            raise KeyError(f"no such account: {name}")
+        if op == "update":
+            f = body.get("fields") or {}
+            if name == self.acct["name"] and (f.get("disabled") or f.get("admin") is False):
+                raise ValueError("you can't lock yourself out: ask another admin")
+            accounts.update(name, display=f.get("display"), admin=f.get("admin"), disabled=f.get("disabled"))
+        elif op == "password":
+            accounts.set_password(name, str(body.get("password") or ""))
+        elif op == "delete":
+            if name == self.acct["name"]:
+                raise ValueError("you can't delete your own account: ask another admin")
+            accounts.delete(name)
+            moved = accounts.forget(name, transfer=bool(body.get("transfer")))
+            return self._send(200, {"ok": True, "moved": moved})
+        else:
+            raise ValueError("op must be create, update, password or delete")
+        return self._send(200, {"ok": True})
 
     def _check_members(self, slug, fields):
         """Only a project's owner changes who else can open it, and only to existing accounts."""
@@ -467,6 +616,42 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": str(e)})
         except RuntimeError as e:
             return self._send(502, {"error": str(e)})
+
+    def _drafts_get(self, path):
+        (slug, did, what), q = DRAFT_RE.match(path).groups(), self._query()
+        try:
+            if not did:
+                return self._send(404, {"error": "not found"})
+            if what == "pdf":
+                d, v, raw = drafts.pdf(slug, did, q.get("v"))
+                name = re.sub(r"[^\w\- ]+", "", d["title"].encode("ascii", "ignore").decode())[:60].strip() or "draft"
+                return self._send(200, raw, "application/pdf", [("Content-Disposition",
+                                  f'{"attachment" if q.get("download") else "inline"}; filename="{did} v{v["n"]} {name}.pdf"')])
+            if what == "source":
+                return self._send(200, drafts.source(slug, did, q.get("path", ""), q.get("lines", ""), q.get("v")))
+            if what == "text":
+                return self._send(200, drafts.pages(slug, did, q.get("pages", ""), q.get("v")))
+            if what == "diff":
+                return self._send(200, drafts.diff(slug, did, q.get("a"), q.get("b")))
+            return self._send(200, drafts.manifest(slug, did, q.get("v")))
+        except (KeyError, FileNotFoundError) as e:
+            return self._send(404, {"error": str(e).strip("'\"") if isinstance(e, KeyError) else "that version's files are gone"})
+        except ValueError as e:
+            return self._send(400, {"error": str(e)})
+
+    def _draft_post(self, path):
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if n > drafts.MAX_UPLOAD:
+                return self._send(413, {"error": "draft too large (50 MB max)"})
+            raw, q = self.rfile.read(n), self._query()
+            st, did, outcome = drafts.receive(DRAFT_RE.match(path).group(1), raw, self._who(q.get("who")), q.get("id", ""),
+                                              {k: q[k] for k in core.DRAFT_FIELDS if q.get(k)})
+            return self._send(200, dict(self._state(st), id=did, outcome=outcome))
+        except KeyError as e:
+            return self._send(404, {"error": str(e).strip("'\"")})
+        except (ValueError, TypeError) as e:
+            return self._send(400, {"error": str(e)})
 
     def _library_get(self, path):
         q = self._query()
@@ -634,6 +819,15 @@ def main():
     if a.host not in ("127.0.0.1", "localhost", "::1") and not PASSWORD and not accounts.enabled():
         sys.exit("Refusing to listen on a public interface without BRAINBOARD_PASSWORD or accounts (cli.py account-add).")
     core.ensure_home()
+
+    def index():   # catch the search index up with the data (all of it the first time), without holding up start
+        try:
+            t = time.time()
+            n, gone = search.sync_all()
+            print(f"brainboard: search index ready ({n} updated, {gone} removed, {time.time() - t:.1f}s)", flush=True)
+        except Exception as e:
+            print(f"brainboard: search index sync failed: {e!r}", flush=True)
+    threading.Thread(target=index, daemon=True).start()
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     url = f"http://{'127.0.0.1' if a.host == '0.0.0.0' else a.host}:{a.port}/"
     auth = "+".join(x for x in ("password" if PASSWORD else "", f"{len(accounts.listing())} accounts" if accounts.enabled() else "") if x)
