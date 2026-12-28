@@ -73,6 +73,16 @@ bb -p S add "…" --due fri                     # any new item can be planned fo
 Plan days only when the user asks, or when they told you to put something on a given day. Don't reschedule their
 to-dos on your own; if one can't happen that day, say so in a note.
 
+## Day recap (every project at once)
+```bash
+bb recap                                      # today: what was done, decided, discussed, and suggested next steps
+bb recap yesterday · bb recap 2027-01-31      # another day (the plain facts when no recap was written; --json has every note)
+bb recap --write                              # have the server's model write it, or bring it up to date
+bb recap --plan 1,3                           # put suggested steps 1 and 3 on the next day's calendar
+```
+Use it when the user asks what happened on a day, or what to pick up next. Run `--write` and `--plan` only when they ask for it.
+The recap is only as good as the board: note what you did, why, and the numbers before the day ends.
+
 ## Files and resources (per project)
 Each project keeps its files (`F03`): uploads (specs, slides, data notes, code; text is extracted from PDF,
 Word, PowerPoint, notebooks, HTML and anything plain-text), links (the page's or PDF's text is fetched and kept) and

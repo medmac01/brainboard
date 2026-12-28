@@ -44,6 +44,11 @@ Calendar: an item with a `due` day is a to-do for that day (DAY = YYYY-MM-DD, to
   python3 brainboard/cli.py -p thesis todo-add "Email the PC chair" --day tomorrow --priority P1
   python3 brainboard/cli.py -p thesis done N12 · undone N12   # or note N12 "…", set N12 due=mon (due= unschedules)
 
+Day recap, across every project: what was done, decided and discussed, and what to do the next day
+  python3 brainboard/cli.py recap [DAY]              # the written recap, or that day's facts if there is none yet
+  python3 brainboard/cli.py recap --write            # have the server's model write it (or bring it up to date)
+  python3 brainboard/cli.py recap --plan 1,3         # make suggested steps 1 and 3 to-dos for the next day
+
 Files and resources of a project (F ids work with show/set/note too)
   python3 brainboard/cli.py -p thesis file-add spec.pdf notes.md --desc "…" --tags eval --related N05
   python3 brainboard/cli.py -p thesis file-add --url https://example.org/post   # the page's text is kept
@@ -107,6 +112,7 @@ import core  # noqa: E402
 import drafts  # noqa: E402
 import files  # noqa: E402
 import library  # noqa: E402
+import recap  # noqa: E402
 
 CONFIG = os.path.expanduser("~/.config/brainboard/config.json")
 DRAFT_LINKS = os.path.join(os.path.dirname(CONFIG), "drafts.json")   # which folder on this computer each draft syncs from
@@ -772,6 +778,71 @@ def cmd_mentions(a):
         print()
     if not found:
         print(f"nobody is waiting on @{me}")
+
+
+def _recap_print(v):
+    facts, rec = v["facts"], v["recap"]
+    names = {p["slug"]: p["title"] for p in facts["projects"]}
+    ids = lambda x: f"  ({', '.join(x['ids'])})" if x["ids"] else ""
+    changes = lambda evs: f"{len(evs)} change" + ("" if len(evs) == 1 else "s")
+    print(f"# {dt.date.fromisoformat(v['day']):%A %d %B %Y}")
+    if not rec:
+        for p in facts["projects"]:
+            if not p["events"]:
+                continue
+            print(f"\n## {p['title']}  ({changes(p['events'])})")
+            for label, k in (("Done", "done"), ("Decided", "decided"), ("Raised for a decision", "raised"), ("Experiments", "experiments")):
+                for x in p[k]:
+                    print(f"- {label}: {x['id']} {x['title']}" + (f" ({' '.join(filter(None, (x['status'], x['outcome'])))})" if k == "experiments" else ""))
+            if p["added"] or p["notes"]:
+                print(f"- {p['added']} added, {p['notes']} notes and thoughts")
+        if facts["library"]["events"]:
+            print(f"\n## Library  ({changes(facts['library']['events'])})")
+        print("\nNo recap written for this day yet" + (": recap --write writes one." if v["enabled"] else ", and no model is configured to write one."))
+        return
+    print(f"\n**{rec['headline']}**\n\n{rec['overview']}")
+    for p in rec["projects"]:
+        print(f"\n## {names.get(p['slug'], p['slug'])}\n{p['summary']}")
+        for k in recap.SECTIONS:
+            if p[k]:
+                print(f"\n{k.capitalize()}")
+                for x in p[k]:
+                    print(f"- {x['text']}{ids(x)}")
+    if rec["library"]:
+        print("\n## Library")
+        for x in rec["library"]:
+            print(f"- {x['text']}{ids(x)}")
+    print(f"\n## Next: {dt.date.fromisoformat(rec['next_day']):%A %d %B}")
+    for n in rec["next"]:
+        print(f"{n['index'] + 1}. [{n['priority']}] {n['title']}  ({n['slug']}{' ' + n['id'] if n['id'] else ''})"
+              + (f"  → on the calendar as {n['planned']}" if n["planned"] else "") + (f"\n   {n['why']}" if n["why"] else ""))
+    print(f"\n(written {rec['at'][:16].replace('T', ' ')} by {rec['model']}" + ("; the day has changed since: recap --write updates it)" if v["stale"] else ")"))
+
+
+def cmd_recap(a):
+    import accounts
+    d = day(a.day or "today")
+    if URL:
+        get = lambda: _http("/api/recap?day=" + d, timeout=60)
+        post = lambda body: _http("/api/recap", dict(body, day=d, who=a.who), timeout=60)
+    else:
+        me = accounts.ADMIN["name"]
+        get = lambda: recap.view(me, d, set(core.slugs()))
+        post = lambda body: recap.write(me, d, set(core.slugs()), wait=True) if body["op"] == "write" else \
+            recap.plan(me, d, body["index"], set(core.slugs()), a.who)
+    if a.write:
+        post({"op": "write"})
+        v = get()
+        while v["running"]:
+            time.sleep(3)
+            v = get()
+        if v["error"]:
+            raise RuntimeError(v["error"])
+    for n in (a.plan or "").split(","):
+        if n.strip():
+            post({"op": "plan", "index": int(n) - 1})
+    v = get()
+    print(json.dumps(v, indent=1, ensure_ascii=False)) if a.json else _recap_print(v)
 
 
 def cmd_search_all(a):
@@ -1537,7 +1608,7 @@ GLOBAL_CMDS = {"projects", "project_add", "use", "config", "papers", "paper_add"
                "paper_text", "paper_refresh", "paper_pdf", "paper_attach", "paper_delete", "grep", "bib",
                "ideas", "idea_add", "idea_promote", "topics", "topic_add", "topic_papers", "topic_context",
                "topic_delete", "find", "accounts", "account_add", "account_passwd", "account_delete", "account_set", "mentions",
-               "search_all", "reindex", "export", "backup", "db_info", "import_project"}
+               "search_all", "reindex", "export", "backup", "db_info", "import_project", "recap"}
 
 
 # ---------- accounts (local only: they are managed on the server host) ----------
@@ -1642,6 +1713,11 @@ def main():
     p.add_argument("query"); p.add_argument("-k", type=int, default=15, help="how many results (default %(default)s)")
     p.add_argument("--kinds", help="only these, comma-separated: " + ",".join(("item", "experiment", "node", "thought", "file", "draft", "note", "paper", "idea", "topic", "chat")))
     p.add_argument("--in", dest="project_only", metavar="SLUG", help="only this project (or 'library')")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("recap", help="a day's recap across every project: done, decided, discussed, and next steps")
+    p.add_argument("day", nargs="?", help="default today (yesterday, 2027-01-31, -2, …)")
+    p.add_argument("--write", action="store_true", help="have the configured model write it, or bring it up to date")
+    p.add_argument("--plan", metavar="N,N", help="make these suggested steps to-dos for the next day")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("reindex", help="bring the search index up to date (server host; --full rebuilds it)")
     p.add_argument("--full", action="store_true")

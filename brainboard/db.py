@@ -10,6 +10,7 @@ Tables
   chats      library chats (their messages as JSON)
   accounts   sign-in accounts (password hashes)
   notify     what each account has read
+  recaps     day recaps, per account and day (recap.py)
   kv         small settings: the library's meta, change counters, the migration stamp
   fts, units the search index (see search.py)
 The bytes of uploaded files, PDFs and draft snapshots stay on disk (files/, library/pdf, drafts/), named by their
@@ -62,6 +63,8 @@ CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, owner TEXT, title TEXT, cr
 CREATE TABLE IF NOT EXISTS accounts(
   pos INTEGER NOT NULL, name TEXT PRIMARY KEY, admin INTEGER, disabled INTEGER, display TEXT, created TEXT, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS notify(name TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS recaps(
+  name TEXT NOT NULL, day TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(name, day));
 CREATE TABLE IF NOT EXISTS units(unit TEXT PRIMARY KEY, scope TEXT NOT NULL, hash TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS units_scope ON units(scope);
 CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(
@@ -354,6 +357,27 @@ def save_notify(name, st):
         bump("notify_version:" + name)
 
 
+# ---------- day recaps ----------
+
+def load_recap(name, day):
+    r = conn().execute("SELECT data FROM recaps WHERE name = ? AND day = ?", (name, day)).fetchone()
+    return json.loads(r[0]) if r else None
+
+
+def save_recap(name, day, rec):
+    with tx() as c:
+        c.execute("INSERT INTO recaps VALUES(?, ?, ?) ON CONFLICT(name, day) DO UPDATE SET data = excluded.data", (name, day, _dump(rec)))
+
+
+def recap_days(name):
+    return [r[0] for r in conn().execute("SELECT day FROM recaps WHERE name = ? ORDER BY day DESC", (name,))]
+
+
+def delete_recaps(name):
+    with tx() as c:
+        c.execute("DELETE FROM recaps WHERE name = ?", (name,))
+
+
 # ---------- the one-time move from JSON files ----------
 
 def _read_json(p):
@@ -455,6 +479,11 @@ def export(dest):
         for chat in all_chats():
             with open(os.path.join(dest, "library", "chats", chat["id"] + ".json"), "w", encoding="utf-8") as fh:
                 json.dump(chat, fh, indent=1, ensure_ascii=False)
+    recaps = [{"account": r["name"], "day": r["day"], "recap": json.loads(r["data"])}
+              for r in conn().execute("SELECT name, day, data FROM recaps ORDER BY name, day")]
+    if recaps:
+        with open(os.path.join(dest, "recaps.json"), "w", encoding="utf-8") as fh:
+            json.dump(recaps, fh, indent=1, ensure_ascii=False)
     acc = load_accounts()
     if acc["users"]:
         p = os.path.join(dest, "accounts.json")

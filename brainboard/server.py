@@ -69,6 +69,9 @@ API
   POST /api/notifications            {"op":"read","keys":[…]} | {"op":"read_all"} | {"op":"level","level":"all|involved|mentions"}
 Every route only sees the signed-in account's workspace: its projects (plus those it is a member of), and its
 papers, ideas, topics and chats (plus papers and ideas tagged with a project it can see).
+  GET  /api/recap?day=2027-01-31     the day's facts, its written recap if any, and whether one is being written (recap.py)
+  POST /api/recap                    {"op":"write","day"} starts writing it in the background (poll the GET) |
+                                     {"op":"plan","day","index"} makes a suggested next step a to-do for the next day
   POST /api/transcribe               raw audio body (Content-Type: audio/…) → {"text": …}
 """
 import argparse
@@ -96,6 +99,7 @@ import library  # noqa: E402
 import chat  # noqa: E402
 import accounts  # noqa: E402
 import notify  # noqa: E402
+import recap  # noqa: E402
 import search  # noqa: E402
 
 INDEX = os.path.join(core.HERE, "index.html")
@@ -350,6 +354,11 @@ class Handler(BaseHTTPRequestHandler):
             if q.get("v") and q["v"] == notify.token(self.acct, slugs):
                 return self._send(200, {"same": True})
             return self._send(200, notify.listing(self.acct, slugs, q.get("limit", 50), self._scope()))
+        if path == "/api/recap":
+            try:
+                return self._send(200, self._recap_view(self._query().get("day", "")))
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
         if path.startswith("/api/library"):
             return self._library_get(path)
         if PFILE_RE.match(path) or PFILES_RE.match(path):
@@ -393,9 +402,9 @@ class Handler(BaseHTTPRequestHandler):
     def _post(self, path):
         if path == "/api/transcribe":
             return self._transcribe()
-        if path in ("/api/accounts", "/api/me", "/api/notifications"):
+        if path in ("/api/accounts", "/api/me", "/api/notifications", "/api/recap"):
             try:
-                return self._people_post(path, self._body())
+                return (self._recap_post if path == "/api/recap" else self._people_post)(self._body())
             except PermissionError as e:
                 return self._send(403, {"error": str(e)})
             except OverflowError:
@@ -470,7 +479,28 @@ class Handler(BaseHTTPRequestHandler):
             h["snippet_html"], h["title_html"] = search.to_html(h.pop("snippet")), search.to_html(h.pop("title_hl"))
         return self._send(200, r)
 
-    def _people_post(self, path, body):
+    def _slugs(self):
+        return accounts.visible_slugs(self.acct) if accounts.enabled() else set(core.slugs())
+
+    def _recap_view(self, day):
+        with library.scoped(self._scope()):
+            return recap.view(self.acct["name"], day, self._slugs())
+
+    def _recap_post(self, body):
+        if not self._same_origin():
+            raise PermissionError("cross-site request refused")
+        op, day, out = body.get("op"), body.get("day", ""), {}
+        if op == "write":
+            with library.scoped(self._scope()):
+                recap.write(self.acct["name"], day, self._slugs(), accounts.signer(self.acct))
+        elif op == "plan":
+            out["id"] = recap.plan(self.acct["name"], day, body.get("index"), self._slugs(), self._who(body.get("who")))
+        else:
+            raise ValueError("op must be write or plan")
+        return self._send(200, dict(self._recap_view(day), **out))
+
+    def _people_post(self, body):
+        path = self.path.split("?")[0]
         if not self._same_origin():   # also without sign-in: another site must not make the first admin
             raise PermissionError("cross-site request refused")
         op = body.get("op")

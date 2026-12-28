@@ -125,18 +125,20 @@ def enabled():
     return bool(LLM_URL)
 
 
-def _req(path, body=None, stream=False, timeout=300):
+def _req(path, body=None, stream=False, timeout=300, url=None, key=None):
+    """url, key: another endpoint than the chat's (recap.py)."""
+    url, key = (LLM_URL, LLM_KEY) if url is None else (url, key)
     h = {"Content-Type": "application/json", "Accept": "text/event-stream" if stream else "application/json"}
-    if LLM_KEY:
-        h["Authorization"] = "Bearer " + LLM_KEY
-    req = urllib.request.Request(LLM_URL + path, data=json.dumps(body).encode() if body is not None else None, headers=h)
+    if key:
+        h["Authorization"] = "Bearer " + key
+    req = urllib.request.Request(url + path, data=json.dumps(body).encode() if body is not None else None, headers=h)
     try:
         return urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as e:
         msg = e.read().decode("utf-8", "replace")[:300]
         raise RuntimeError(f"model endpoint said {e.code}: {msg}")
     except (urllib.error.URLError, OSError) as e:
-        raise RuntimeError(f"can't reach the model endpoint {LLM_URL}: {getattr(e, 'reason', e)}")
+        raise RuntimeError(f"can't reach the model endpoint {url}: {getattr(e, 'reason', e)}")
 
 
 def models():
@@ -160,13 +162,13 @@ def default_model():
     return LLM_MODEL or (ms[0] if ms else "")
 
 
-def _stream(model, messages, tools):
+def _stream(model, messages, tools, url=None, key=None):
     """One streamed completion. Yields ("delta", text) and finally ("message", assistant message dict)."""
     body = {"model": model, "messages": messages, "stream": True}
     if tools:
         body["tools"] = tools
     content, calls, reasoning = [], {}, False
-    with _req("/chat/completions", body, stream=True) as r:
+    with _req("/chat/completions", body, stream=True, url=url, key=key) as r:
         for raw in r:
             line = raw.decode("utf-8", "replace").strip()
             if not line.startswith("data:"):

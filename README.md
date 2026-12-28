@@ -169,6 +169,19 @@ ideas, topics and library chats. All the words must appear (the last one may be 
 has them all, any word counts), `"quoted words"` are a phrase, the title counts more than the body. Every write
 re-indexes what it changed; the server checks the whole index when it starts.
 
+### Day recap
+The **Day recap** page (`bb recap`) gathers one day (midnight to midnight, server time) across every project you can see and
+the library: what was finished, decisions, conversations, experiments, what moved, what is still open, and suggested steps
+for the next day. The facts come straight from the database and need no model. The written recap needs an OpenAI-compatible
+endpoint, in `server.env`:
+```bash
+BRAINBOARD_RECAP_URL=http://127.0.0.1:20129/v1   # default: BRAINBOARD_LLM_URL
+BRAINBOARD_RECAP_KEY=…                           # if the endpoint needs one
+BRAINBOARD_RECAP_MODEL=gpt-5.6-luna              # the default; also matches "<provider>/gpt-5.6-luna" in the endpoint's list
+```
+Writing one sends that day's notes and records to that endpoint, and only happens when you ask for it. Recaps are stored per
+account (table `recaps`); a suggested step becomes a to-do only when you add it.
+
 The JSON layout (what `export` writes, and what each record holds):
 `projects/<slug>.json` = `meta` (title, description, icon, color, categories, people, sources, archived,
 rev) · `items[]` (id, title, category, priority P1–P3, status todo/doing/decide/blocked/done/skip, progress,
@@ -197,4 +210,4 @@ HTTP API: `GET /api/library`, `POST /api/library/op|upload|import|bib|refresh`, 
 `POST /api/p/<slug>/op`, `POST /api/p/<slug>/upload|link|doc|refetch`, `GET /api/p/<slug>/files/<F id>[/text]`,
 `POST /api/p/<slug>/draft`, `GET /api/p/<slug>/drafts/<D id>[/pdf|source|text|diff]`,
 `GET /api/p/<slug>/search?q=…[&format=md]`, `GET /api/p/<slug>/context?level=brief|normal|full`,
-`GET /api/search?q=…&kinds=…&project=…` (the whole board), `GET /api/search/stats`.
+`GET /api/search?q=…&kinds=…&project=…` (the whole board), `GET /api/search/stats`, `GET /api/recap?day=…`, `POST /api/recap` (`write`/`plan`).

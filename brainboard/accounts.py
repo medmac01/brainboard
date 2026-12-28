@@ -223,6 +223,7 @@ def forget(name, transfer=False):
     """After deleting an account: take it off every project's members, and with transfer hand what its workspace
     owned (projects, papers, ideas, topics, chats) to the original workspace. Returns how many projects moved."""
     moved = 0
+    core.db.delete_recaps(name)
     for slug in core.slugs():
         with core.locked(slug):
             try:

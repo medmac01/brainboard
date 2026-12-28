@@ -655,6 +655,38 @@ body.voice .mic{display:inline-flex}
 .mpop .k{margin-left:auto;font-size:11px;color:var(--ink3)}
 .mpop .hd{font-size:11px;color:var(--ink3);padding:3px 8px 4px}
 .note.focus{box-shadow:0 0 0 2px var(--accent)}
+/* day recap */
+.rcbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rcbar .inp{width:auto;min-height:40px}
+.rcnote{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;margin-bottom:20px;font-size:14px;color:var(--ink2)}
+.rcnote.bad{color:var(--p1)}
+.rcnote .btn{margin-left:auto}
+#rcBody>.card{margin-bottom:20px}
+#rcBody .ph .ptile{margin-top:2px}
+.rchead h2{font-family:var(--display);font-size:23px;font-weight:600;letter-spacing:-.02em;line-height:1.3;margin:0 0 8px;max-width:46ch}
+.rchead .md{font-size:15.5px;max-width:78ch;color:var(--ink2)}
+.rcfoot{font-size:12.5px;color:var(--ink3);margin-top:12px}
+.rcsec{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 18px;padding:14px 0 6px;border-top:1px solid var(--line)}
+.rcsec h3{margin:0;font-size:14px;font-weight:600;color:var(--ink2);display:flex;gap:8px;align-items:center;align-self:start;min-height:24px}
+.rcpts{list-style:none;margin:0;padding:0;max-width:82ch}
+.rcpts>li{margin:0 0 10px}
+.rcpts .md>:last-child{margin-bottom:0}
+.rcids{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.rcsum{margin:0 0 14px;max-width:82ch}
+.rcstep{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:14px 18px}
+.rcstep+.rcstep{border-top:1px solid var(--line)}
+.rcstep .chip.P1,.rcstep .chip.P2,.rcstep .chip.P3{margin-top:2px}
+.rcstep b{font-weight:600}
+.rcstep .why{color:var(--ink2);font-size:14px;margin-top:2px}
+.rcstep .m{font-size:12.5px;color:var(--ink3);margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rclog{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
+.rclog summary{cursor:pointer;color:var(--ink2);font-size:13.5px}
+.rclog ol{list-style:none;margin:10px 0 0;padding:0}
+.rclog li{display:grid;grid-template-columns:46px 62px minmax(0,1fr);gap:10px;padding:6px 0;font-size:13.5px;border-top:1px solid var(--line)}
+.rclog time{color:var(--ink3);font-variant-numeric:tabular-nums}
+.rclog .x{overflow-wrap:anywhere;color:var(--ink2)}
+.rclog .x b{color:var(--ink);font-weight:600}
+@media (max-width:640px){.rcsec{grid-template-columns:minmax(0,1fr)}.rcstep{grid-template-columns:auto minmax(0,1fr);padding:14px 12px}.rcstep>:last-child{grid-column:2;justify-self:start;margin-top:6px}}
 /* search page */
 .searchbox.big .search{height:52px;font-size:16.5px;border-radius:14px}
 .srlist{padding:4px}
@@ -1036,6 +1068,7 @@ dialog[open]::backdrop{animation:fadein .2s}
   <button class="sidesearch" id="findBtn"><svg class="ic sm"><use href="#i-search"/></svg><span>Search</span><kbd>⌘K</kbd></button>
   <div class="navlabel">Workspace</div>
   <a class="navi" href="#/" data-nav="home"><svg class="ic"><use href="#i-grid"/></svg>Overview</a>
+  <a class="navi" href="#/recap" data-nav="recap"><svg class="ic"><use href="#i-clock"/></svg>Day recap</a>
   <a class="navi" href="#/library" data-nav="library" id="libBtn"><svg class="ic"><use href="#i-book"/></svg>Library <span class="n" id="nLib" hidden></span></a>
   <a class="navi" href="#/search" data-nav="search"><svg class="ic"><use href="#i-search"/></svg>Search</a>
   <a class="navi" href="#/accounts" data-nav="accounts"><svg class="ic"><use href="#i-users"/></svg><span id="acctNavT">Account</span></a>
@@ -1135,6 +1168,12 @@ dialog[open]::backdrop{animation:fadein .2s}
     <div id="srchBar"></div><div id="srchHits" style="margin-top:18px"></div>
   </section>
 
+  <!-- DAY RECAP -->
+  <section class="view" id="view-recap">
+    <div class="phead"><div class="grow"><h1 id="rcH">Day recap</h1><p class="desc" id="rcSub"></p></div><div class="rcbar" id="rcBar"></div></div>
+    <div id="rcBody"></div>
+  </section>
+
   <!-- ACCOUNTS -->
   <section class="view settings acctview" id="view-accounts">
     <div class="phead"><div class="grow"><h1 id="acctH">Account</h1><p class="desc" id="acctSub"></p></div></div>
@@ -1150,6 +1189,7 @@ dialog[open]::backdrop{animation:fadein .2s}
       <p><b>Experiments.</b> Each project also has an Experiments tab for side runs (reruns, ablations, quick adjustments): the question, the setup, where it runs, the results and an outcome (<span class="chip out" style="color:var(--done)">Worked</span> <span class="chip out" style="color:var(--p2)">Inconclusive</span> <span class="chip out" style="color:var(--p1)">Didn't work</span>). Link an experiment to the items it informs, and it shows up on those items too. Experiments don't count toward the % ring.</p>
       <p><b>Map.</b> Each project's Map tab is a mind map of the research: the questions and goals at the top, the hypotheses, experiments and tasks that pursue them, what they found (<i>insights</i>) and what that opens up (<i>directions</i>). The strip above it counts what's open (questions, running experiments, open directions; click one to highlight them), and every branch shows how much of the work under it is done. Hover a card and press <b>+</b> to add below it (Tab cycles the kind; Enter adds and keeps the box open for the next one); drag a card onto another to move it there; click to open it. Every experiment is on the map, the unplaced ones in an <i>Unsorted</i> group; tasks, files and thoughts join when you place them (“On the map” in their panel). Scroll to pan, pinch or ⌘-scroll to zoom, <b>f</b> fits everything. Agents work on it with <code>bb map</code> and <code>bb node-add</code>.</p>
       <p><b>Calendar.</b> Each project's Calendar tab is a month view with a to-do list per day. Click a day to see its list and add to it; drag a to-do onto another day to move it; on today you also see what's overdue, and can move it all to today. A to-do is an ordinary item with a day (“Planned for” in its panel), so it has notes, status and owner, and shows up in Items and Board too. Agents use <code>bb todo</code>, <code>bb todo-add "…" --day tomorrow</code>, <code>bb done N12</code>.</p>
+      <p><b>Day recap.</b> <b>Day recap</b> in the sidebar gathers one day across all your projects and the library: what was finished, the decisions, the conversations, the experiments, and what to do the next day. <i>Write recap</i> has the server's model write it from that day's record (press it again when the day has moved on); under each project, the day's log shows every change and note it was written from. <i>Add</i> on a suggested step puts it on the project's Calendar for the next day. Agents read it with <code>bb recap</code>.</p>
       <p><b>Drafts.</b> Each project's Drafts tab gathers the papers you're writing in LaTeX. They stay in their own folders on your computer; <code>bb draft-add FOLDER</code> puts one here and <code>bb draft-sync</code> sends its current state (or ask your agent to). You get the latest PDF on any device, the venue and deadline, an outline with rough word counts, what still needs attention (to-dos, undefined references, a PDF older than the source), and what each version changed. Agents read the source with <code>bb draft-text D01</code>, and project search covers it.</p>
       <p><b>Files.</b> Each project has a Files tab for everything else that isn't a paper: specs, slides, data notes, code, links (the page's text is saved too) and docs you write right there (meeting notes, plans). Text is extracted so agents can read it (<code>bb file-text F03</code>) and search it together with the project's items, experiments, thoughts, papers and ideas: type a question in the Files tab and press Enter, or ask an agent (<code>bb search</code>). <i>Copy project context</i> puts the whole project, as Markdown, on your clipboard for any chat; agents get the same with <code>bb context</code>.</p>
       <p><b>Library.</b> <b>Library</b> in the sidebar is the paper library, shared by all projects. Add papers by arXiv id, DOI or link, or drop PDFs on the page; details are looked up and the text is extracted so agents can read and search it (<code>bb paper-text</code>, <code>bb grep</code>). Each paper keeps your reading status, your own summary, a <i>card</i> written by an agent after reading it, and a notes thread. Tag a paper to projects and it shows in that project's Papers tab.</p>
@@ -1526,6 +1566,7 @@ function parseHash(){
   if(!parts.length) return {view:"home"};
   if(parts[0]==="help") return {view:"help"};
   if(parts[0]==="accounts") return {view:"accounts"};
+  if(parts[0]==="recap") return {view:"recap",day:/^\d{4}-\d\d-\d\d$/.test(parts[1]||"")?parts[1]:""};
   if(parts[0]==="search") return {view:"search",q:parts.slice(1).join("/")};
   if(parts[0]==="library") return {view:"library",tab:["ideas","topics","chat"].includes(parts[1])?parts[1]:null,item:/^[PICK]\d+$/.test(parts[1]||"")?parts[1]:null};
   const isItem=s=>/^[A-Z]+\d+$/.test(s||"");
@@ -1659,6 +1700,7 @@ function renderAll(){
   else if(view==="help") { $("#helpUrl").textContent=location.origin; document.title="How this works · brainboard"; }
   else if(view==="accounts") renderAccounts();
   else if(view==="search") renderSearch();
+  else if(view==="recap") renderRecap();
   else if(S) render();
   $("#nLib").hidden=!papers().length; $("#nLib").textContent=papers().length;
 }
@@ -1668,7 +1710,7 @@ function renderShell(){
   $("#projLabel").textContent=view==="project"?"Project":"Projects";
   if(view!=="project") $("#sideProjs").innerHTML=P.filter(p=>!p.archived).map(p=>`<a class="navi" href="#/${encodeURIComponent(p.slug)}">${ptile(p,"sm")}<span class="t">${esc(p.title)}</span>${p.decide.length?`<span class="n" title="${p.decide.length} to decide">${p.decide.length}</span>`:""}</a>`).join("")||`<button class="navi" data-newproj>${ic("plus")}New project</button>`;
   const sep=ic("right","sm"), tab=view==="project"&&document.querySelector(`#nav [data-tab="${curTab()}"]`);
-  $("#crumbs").innerHTML=view==="project"&&S?`<a href="#/">Projects</a>${sep}<a href="#/${encodeURIComponent(cur)}/focus">${esc(S.meta.title)}</a>${sep}<b>${tab?esc(tab.firstElementChild.nextSibling.textContent.trim()):""}</b>`:`<b>${{home:"Overview",library:"Library",help:"How this works",accounts:"Accounts",search:"Search"}[view]||""}</b>`;
+  $("#crumbs").innerHTML=view==="project"&&S?`<a href="#/">Projects</a>${sep}<a href="#/${encodeURIComponent(cur)}/focus">${esc(S.meta.title)}</a>${sep}<b>${tab?esc(tab.firstElementChild.nextSibling.textContent.trim()):""}</b>`:`<b>${{home:"Overview",library:"Library",help:"How this works",accounts:"Accounts",search:"Search",recap:"Day recap"}[view]||""}</b>`;
   const a=newAction(), b=$("#newBtn"); b.style.display=a?"":"none"; if(a){ b.querySelector("span").textContent=a[0]; b.setAttribute("aria-label",a[0]); b.title=a[0] }
 }
 /* the button at the top right adds whatever this page is about */
@@ -1702,7 +1744,7 @@ function findRows(q){
   if(view==="project"&&S){ document.querySelectorAll("#nav [data-tab]").forEach(b=>{ const t=b.firstElementChild.nextSibling.textContent.trim(); add(b.querySelector("use").getAttribute("href").slice(3),t,"Page",()=>go(`#/${encodeURIComponent(cur)}/${b.dataset.tab}`)) });
     for(const r of allRecs()) add((KIND[kindOf(r)]||KIND.item).i,recTitle(r),r.id,()=>openDrawer(r.id),r.id+" "+recTitle(r)) }
   for(const p of P) add("grid",p.title,"Project",()=>go(`#/${encodeURIComponent(p.slug)}`),p.title+" "+p.slug);
-  add("book","Library","Page",()=>go("#/library")); add("help","How this works","Page",()=>go("#/help")); add("users","Accounts & notifications","Page",()=>go("#/accounts"));
+  add("book","Library","Page",()=>go("#/library")); add("clock","Day recap","Page",()=>go("#/recap")); add("help","How this works","Page",()=>go("#/help")); add("users","Accounts & notifications","Page",()=>go("#/accounts"));
   for(const p of papers()) add("book",p.short&&!p.title.startsWith(p.short)?p.short+": "+p.title:p.title,p.id,()=>go("#/library/"+p.id),[p.id,p.short,p.title,(p.authors||[]).join(" ")].join(" "));
   for(const i of ideas()) add("bulb",i.title,i.id,()=>go("#/library/"+i.id),i.id+" "+i.title);
   const ws=q.toLowerCase().split(/\s+/).filter(Boolean); if(!ws.length) return out.slice(0,9);
@@ -4028,6 +4070,72 @@ $("#acctBody").addEventListener("click",async e=>{
   if(ok){ refreshPeople(); renderAccounts() }
 });
 function refreshPeople(){ fetch("/api/config",{cache:"no-store"}).then(r=>r.json()).then(c=>{ ACCT.people=c.people||[]; ACCT.accounts=c.accounts||[]; $("#acctNavT").textContent=ACCT.admin&&ACCT.accounts.length?"Accounts":"Account" }).catch(()=>{}) }
+
+/* ---------- day recap: the day's facts (always there), and the recap a model wrote from them ---------- */
+const RSEC={done:["done","Done"],decisions:["decide","Decisions"],conversations:["msg","Conversations"],experiments:["flask","Experiments"],progress:["doing","Moved forward"],open:["alert","Still open"]};
+const REV={added:"added",deleted:"deleted",edited:"edited",status:"status",done:"done",raised:"to decide",decided:"decided",result:"result",draft:"draft",note:"note",thought:"thought",chat:"chat"};
+let RC=null, rcN=0, rcT=0; const rcOpen=new Set();
+const rcMd = t => { mdRemote=false; try{ return md(noImg(t)) } finally{ mdRemote=true } };   // written by a model: a web image's address could carry data out
+const recHref = (slug,id) => slug==="library"?`#/library/${id}`:`#/${encodeURIComponent(slug)}/${{T:"thoughts",X:"experiments",M:"map",F:"files",D:"drafts"}[id[0]]||"focus"}/${id}`;
+const rcId = (slug,id) => `<a class="chip rel" href="${recHref(slug,esc(id))}">${esc(id)}</a>`;
+const rcPts = (slug,pts) => `<ul class="rcpts">${pts.map(x=>`<li><div class="md">${rcMd(x.text)}</div>${x.ids.length?`<div class="rcids">${x.ids.map(i=>rcId(slug,i)).join("")}</div>`:""}</li>`).join("")}</ul>`;
+const rcSec = (k,html) => `<div class="rcsec"><h3>${ic(RSEC[k][0],"sm")}${RSEC[k][1]}</h3>${html}</div>`;
+async function renderRecap(){
+  const want=parseHash().day||"", n=++rcN; clearTimeout(rcT);
+  document.title="Day recap · brainboard";
+  let j; try{ j=await http("/api/recap"+(want?"?day="+want:"")) }catch(e){ if(n===rcN&&view==="recap"){ if(RC) toast(e.message,"alert"); else $("#rcBody").innerHTML=`<div class="card pnl">${esc(e.message)}</div>` } return }
+  if(n===rcN&&view==="recap") drawRecap(j) }
+function drawRecap(j){
+  const was=RC; RC=j;
+  if(was&&was.running&&was.day===j.day&&!j.running) j.error?0:toast("Recap ready","check");
+  if(j.running) rcT=setTimeout(()=>{ if(view==="recap") renderRecap() },2000);
+  const F=j.facts, R=j.recap, ps=F.projects.filter(p=>p.events.length), sum=k=>ps.reduce((a,p)=>a+(Array.isArray(p[k])?p[k].length:p[k]),0), rel=dayName(j.day);
+  $("#rcH").textContent=dayOf(j.day).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+  $("#rcSub").textContent=F.total?[/^(Today|Yesterday)$/.test(rel)?rel:"",`${sum("done")} done`,many(sum("decided"),"decision"),many(sum("experiments"),"experiment"),many(sum("notes"),"note"),`${sum("added")} added`].filter(Boolean).join(" · "):"Nothing happened on the board this day";
+  $("#rcBar").innerHTML=`<button class="iconbtn" data-rcgo="${addDays(j.day,-1)}" title="Previous day" aria-label="Previous day">${ic("back","sm")}</button>
+    <input class="inp" type="date" id="rcDay" aria-label="Day" value="${j.day}" max="${j.today}">
+    <button class="iconbtn" data-rcgo="${addDays(j.day,1)}" title="Next day" aria-label="Next day" ${j.day>=j.today?"disabled":""}>${ic("arrow","sm")}</button>
+    ${R?`<button class="btn" data-rccopy>${ic("copy","sm")}Copy</button>`:""}
+    ${j.enabled&&j.day<=j.today?`<button class="btn ${R&&!j.stale?"":"primary"}" data-rcwrite ${j.running?"disabled":""}>${ic(j.running?"loader":"spark",j.running?"sm spin":"sm")}${j.running?"Writing…":R?"Write again":"Write recap"}</button>`:""}`;
+  let h="";
+  if(j.error) h+=`<div class="card rcnote bad">${ic("alert","sm")}<span>The recap couldn't be written: ${esc(j.error)}</span></div>`;
+  if(!j.enabled&&!R) h+=`<div class="card rcnote">${ic("spark","sm")}<span>No model is set up to write recaps, so this page lists what happened. Set <code>BRAINBOARD_RECAP_URL</code> on the server to turn them on.</span></div>`;
+  if(j.running) h+=`<div class="card rcnote">${ic("loader","sm spin")}<span>Reading ${many(F.total,"change")} and writing. You can leave this page; the recap is saved when it's done.</span></div>`;
+  else if(R&&j.stale) h+=`<div class="card rcnote">${ic("clock","sm")}<span>The day's record has changed since this was written.</span></div>`;
+  const logs=(key,evs,partial)=>`<details class="rclog" data-rclog="${esc(key)}" ${rcOpen.has(key)?"open":""}><summary>The day's log (${evs.length===1?"1 entry":num(evs.length)+" entries"})</summary>${partial?`<p class="muted">The change log no longer reaches back over this whole day, so some changes are missing. Notes are complete.</p>`:""}
+    <ol>${evs.map(e=>`<li><time>${new Date(e.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false})}</time><span class="muted">${REV[e.kind]||""}</span><span class="x">${e.id?rcId(key,e.id)+" ":""}<b>${esc(e.title)}</b>${e.title?"<br>":""}${esc(whoName(e.who))}: ${esc(noImg(e.text).slice(0,600))}${e.text.length>600?"…":""}</span></li>`).join("")}</ol></details>`;
+  if(R){
+    h+=`<div class="card pnl rchead"><h2>${esc(R.headline)}</h2><div class="md">${rcMd(R.overview)}</div><div class="rcfoot">Written ${ago(R.at)} by ${esc(R.model)}${R.trimmed?" · it was a long day, so the longest notes were shortened for the model":""}</div></div>`;
+    if(R.next.length){ const nd=dayName(R.next_day);
+      h+=`<div class="card pnl"><div class="ph"><div><h2>Next steps for ${esc(dayWord(R.next_day))}</h2><p>Suggestions, most important first. Add the ones you want to your calendar.</p></div></div><div class="card list">${R.next.map(s=>{ const p=F.projects.find(x=>x.slug===s.slug)||{};
+        return `<div class="rcstep"><span class="chip ${s.priority}">${s.priority}</span><div><b>${esc(s.title)}</b>${s.why?`<div class="why">${esc(s.why)}</div>`:""}<div class="m"><span>${esc(p.icon||"")} ${esc(p.title||s.slug)}</span>${s.id?rcId(s.slug,s.id):""}</div></div>
+          ${s.planned?`<a class="btn small" href="${recHref(s.slug,esc(s.planned))}">${ic("check","sm")}Planned</a>`:`<button class="btn small" data-rcplan="${s.index}">${ic("cal","sm")}${nd==="Tomorrow"?"Add to tomorrow":"Add to calendar"}</button>`}</div>`}).join("")}</div></div>` } }
+  for(const p of ps){ const w=R&&R.projects.find(x=>x.slug===p.slug);
+    const ls=(xs,f)=>rcPts(p.slug,xs.map(x=>({text:f?f(x):x.title,ids:[x.id]})));
+    h+=`<div class="card pnl"><div class="ph">${ptile(p)}<div><h2><a href="#/${encodeURIComponent(p.slug)}" style="color:inherit">${esc(p.title)}</a></h2><p>${[p.done.length?p.done.length+" done":"",p.decided.length?p.decided.length+" decided":"",p.raised.length?p.raised.length+" waiting on a decision":"",p.notes?many(p.notes,"note"):"",p.added?p.added+" added":""].filter(Boolean).join(" · ")||many(p.events.length,"change")}</p></div></div>
+      ${w?`${w.summary?`<div class="md rcsum">${rcMd(w.summary)}</div>`:""}${Object.keys(RSEC).filter(k=>w[k].length).map(k=>rcSec(k,rcPts(p.slug,w[k]))).join("")}`
+        :`${p.done.length?rcSec("done",ls(p.done)):""}${p.decided.length?rcSec("decisions",ls(p.decided)):""}${p.experiments.length?rcSec("experiments",ls(p.experiments,x=>`${x.title} (${[XST[x.status]?.label,OUTCOME[x.outcome]?.label].filter(Boolean).join(", ").toLowerCase()})`)):""}${p.raised.length?rcSec("open",ls(p.raised)):""}`}
+      ${logs(p.slug,p.events,p.partial)}</div>` }
+  if(F.library.events.length) h+=`<div class="card pnl"><div class="ph">${ptile({icon:"📚"})}<div><h2><a href="#/library" style="color:inherit">Library</a></h2><p>${many(F.library.events.length,"change")}</p></div></div>${R&&R.library.length?rcPts("library",R.library):""}${logs("library",F.library.events,F.library.partial)}</div>`;
+  if(!F.total&&!R) h+=`<div class="card">${emptyHTML("clock","No changes, notes or chats this day.")}</div>`;
+  $("#rcBody").innerHTML=h;
+}
+function recapMd(){
+  const R=RC.recap, F=RC.facts, t=s=>(F.projects.find(p=>p.slug===s)||{}).title||s, pt=x=>`- ${x.text}${x.ids.length?` (${x.ids.join(", ")})`:""}`;
+  return [`# ${$("#rcH").textContent}`,`**${R.headline}**`,R.overview,
+    ...R.projects.flatMap(p=>[`## ${t(p.slug)}`,p.summary,...Object.keys(RSEC).filter(k=>p[k].length).map(k=>`### ${RSEC[k][1]}\n${p[k].map(pt).join("\n")}`)]),
+    ...(R.library.length?["## Library",R.library.map(pt).join("\n")]:[]),
+    ...(R.next.length?[`## Next steps for ${R.next_day}`,R.next.map((s,i)=>`${i+1}. [${s.priority}] ${s.title} (${t(s.slug)}${s.id?" "+s.id:""})${s.why?": "+s.why:""}`).join("\n")]:[])].filter(Boolean).join("\n\n") }
+$("#view-recap").addEventListener("click",async e=>{
+  const b=e.target.closest("button"); if(!b||!RC) return;
+  if(b.dataset.rcgo){ go("#/recap/"+b.dataset.rcgo); return }
+  if(b.matches("[data-rccopy]")){ const c=navigator.clipboard; if(c) c.writeText(recapMd()).then(()=>toast("Copied as Markdown","copy")); else prompt("Copy the recap:",recapMd()); return }
+  const body=b.matches("[data-rcwrite]")?{op:"write"}:b.dataset.rcplan!==undefined?{op:"plan",index:+b.dataset.rcplan}:null; if(!body) return;
+  const day=RC.day; b.disabled=true; ++rcN; clearTimeout(rcT);   // an answer already on its way would be out of date
+  try{ const j=await http("/api/recap",Object.assign(body,{day})); if(view==="recap"&&(parseHash().day||j.today)===day) drawRecap(j); if(body.op==="plan") toast(`On the calendar for ${dayWord(j.next_day<j.today?j.today:j.next_day)}`,"cal") }
+  catch(er){ b.disabled=false; toast(er.message,"alert"); if(RC.running) renderRecap() } });
+$("#view-recap").addEventListener("change",e=>{ if(e.target.id==="rcDay"&&e.target.value) go("#/recap/"+e.target.value) });
+$("#view-recap").addEventListener("toggle",e=>{ const k=e.target.dataset.rclog; if(k) e.target.open?rcOpen.add(k):rcOpen.delete(k) },true);
 
 /* ---------- search everything: the full-text index (/api/search) ---------- */
 const SK={item:["todo","Item"],experiment:["flask","Experiment"],node:["map","Map node"],thought:["bulb","Thought"],file:["file","File"],draft:["note","Draft"],
